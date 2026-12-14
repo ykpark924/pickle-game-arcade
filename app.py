@@ -49,7 +49,6 @@ SELF_APP_ID = "mini-app-arcade"
 DATA_DIR = os.environ.get("DATA_DIR", ".")
 DB_PATH = os.path.join(DATA_DIR, "arcade.db")
 
-
 def get_db():
     os.makedirs(DATA_DIR, exist_ok=True)
     conn = sqlite3.connect(DB_PATH, timeout=10)
@@ -149,14 +148,12 @@ def get_db():
     conn.commit()
     return conn
 
-
 def get_caller():
     user_id = (request.headers.get("X-User") or "").strip()
     role = (request.headers.get("X-User-Role") or "").strip().lower()
     if role not in ("owner", "member"):
         role = "viewer"
     return user_id or "anonymous", role
-
 
 # --- 사람 수 (방장만 본다) ---------------------------------------------------
 def record_visitor(conn, user_id, role, name=""):
@@ -178,7 +175,6 @@ def record_visitor(conn, user_id, role, name=""):
     except sqlite3.Error:
         pass
 
-
 def owner_stats(conn):
     """방장 화면에만 내려 줄 사람 수. total_users = 본인 포함, member_users = 본인 외."""
     try:
@@ -192,7 +188,6 @@ def owner_stats(conn):
         members += 1
     # 방장 줄이 아직 없으면 본인을 포함한 수로 본다
     return {"total_users": len(rows), "member_users": members}
-
 
 def seed_app_visitors(conn):
     """처음 한 번: 이미 이 플랫폼을 쓰던 사람(게임 등록자·접속·플레이·리뷰)을 사람 수에 채운다."""
@@ -234,7 +229,6 @@ def seed_app_visitors(conn):
     )
     conn.commit()
 
-
 @app.before_request
 def _touch_app_visitor():
     """이 앱을 여는 정상 호출마다 그 사람을 사람 수에 남긴다 (익명은 빠진다)."""
@@ -253,14 +247,12 @@ def _touch_app_visitor():
         pass
     return None
 
-
 def is_valid_http_url(url):
     try:
         p = urlparse(url)
         return p.scheme in ("http", "https") and bool(p.netloc)
     except Exception:
         return False
-
 
 def is_private_host(host):
     """안쪽/사설 주소인가 (SSRF 차단). 이름은 그대로 두고 IP만 본다."""
@@ -276,7 +268,6 @@ def is_private_host(host):
     except ValueError:
         return False
     return not ip.is_global
-
 
 def safe_proxy_target(base_url, subpath):
     """게임별 통신 대상(base) 안의 상대 경로만 목적지로 삼는다.
@@ -308,7 +299,6 @@ def safe_proxy_target(base_url, subpath):
     if is_private_host(got.hostname):
         return "", "안쪽 주소로는 연결할 수 없습니다."
     return target, ""
-
 
 def fetch_games_payload(conn, user_id=None, role=None):
     games = [
@@ -345,7 +335,6 @@ def fetch_games_payload(conn, user_id=None, role=None):
         g["can_edit_url"] = bool(user_id and user_id != "anonymous" and g.get("creator_id") == user_id)
     return games
 
-
 def fetch_deletions_payload(conn):
     try:
         rows = conn.execute(
@@ -354,7 +343,6 @@ def fetch_deletions_payload(conn):
         return [dict(r) for r in rows]
     except Exception:
         return []
-
 
 def fetch_stats_payload(conn):
     try:
@@ -401,7 +389,6 @@ def fetch_stats_payload(conn):
             "per_game": {},
         }
 
-
 @app.get("/api/load")
 def load():
     conn = get_db()
@@ -416,7 +403,6 @@ def load():
         )
     finally:
         conn.close()
-
 
 @app.get("/api/games")
 def list_games():
@@ -461,7 +447,6 @@ def list_games():
     finally:
         conn.close()
 
-
 @app.post("/api/track")
 def track_event():
     user_id, role = get_caller()
@@ -484,7 +469,6 @@ def track_event():
         return jsonify(ok=True, stats=fetch_stats_payload(conn))
     finally:
         conn.close()
-
 
 @app.post("/api/games")
 def create_game():
@@ -518,7 +502,6 @@ def create_game():
         )
     finally:
         conn.close()
-
 
 @app.post("/api/reviews")
 def create_review():
@@ -557,7 +540,6 @@ def create_review():
         )
     finally:
         conn.close()
-
 
 @app.delete("/api/games/<int:game_id>")
 def delete_game(game_id):
@@ -602,7 +584,6 @@ def delete_game(game_id):
     finally:
         conn.close()
 
-
 @app.post("/api/games/<int:game_id>/url")
 def update_game_url(game_id):
     user_id, role = get_caller()
@@ -629,7 +610,6 @@ def update_game_url(game_id):
         )
     finally:
         conn.close()
-
 
 @app.post("/api/games/<int:game_id>/build")
 def update_game_build(game_id):
@@ -673,7 +653,6 @@ def update_game_build(game_id):
     finally:
         conn.close()
 
-
 @app.route("/api/proxy/<int:game_id>", methods=["GET", "POST", "PUT", "DELETE"])
 def proxy_game_api(game_id):
     # ① 이 플랫폼을 함께 쓰는 사람(owner·member)만 프록시를 쓸 수 있다. 익명·보기 전용은 막는다.
@@ -708,7 +687,6 @@ def proxy_game_api(game_id):
     except Exception as exc:
         return jsonify(ok=False, error=f"외부 통신 오류: {exc}"), 502
 
-
 @app.delete("/api/reviews/<int:review_id>")
 def delete_review(review_id):
     user_id, role = get_caller()
@@ -726,7 +704,6 @@ def delete_review(review_id):
     finally:
         conn.close()
 
-
 # --- 설치 파일(.zip) --------------------------------------------------------
 # 이 미니앱의 소스(index.html · app.py · qr.js · dev_app_list.py · README.md)를 zip 한 개로 담아 준다.
 # 받은 사람이 자기 피클 채팅에 이 파일을 올리면 같은 플랫폼을 자기 계정에 다시 만든다.
@@ -737,7 +714,7 @@ def delete_review(review_id):
 # 사본은 tools/build_gah_bundle_source.py 가 만들며, 페이지를 고치면 다시 돌린다.
 BUNDLE_NAME = "game-arcade-hub.zip"
 BUNDLE_PAGE = "index.html"
-BUNDLE_FILES = (BUNDLE_PAGE, "app.py", "qr.js", "dev_app_list.py", "bundle_source.py")
+BUNDLE_FILES = (BUNDLE_PAGE, "app.py", "qr.js", "dev_app_list.py")
 BUNDLE_DIRS = ()
 # 게임·리뷰가 든 DB, 캐시, 시험 코드, 숨김 파일은 절대 상자에 넣지 않는다.
 BUNDLE_SKIP_DIRS = ("__pycache__", "tests", "test")
@@ -756,7 +733,6 @@ try:  # 배포본에 담아 둔 페이지·스크립트 사본 (없으면 실행
 except Exception:  # noqa: BLE001
     bundle_source = None
 
-
 def bundle_allowed(rel_path):
     """상자에 넣어도 되는 파일인가. (숨김·DB·캐시·시험 폴더 제외)"""
     for part in rel_path.replace("\\", "/").split("/"):
@@ -765,7 +741,6 @@ def bundle_allowed(rel_path):
         if part in BUNDLE_SKIP_DIRS:
             return False
     return not rel_path.lower().endswith(BUNDLE_SKIP_EXT)
-
 
 def bundle_files_from_disk(root):
     """실행 폴더에 있는 원본들. (이름 → 절대 경로)"""
@@ -786,7 +761,6 @@ def bundle_files_from_disk(root):
                 out.append((rel, str(path)))
     return out
 
-
 def bundle_bytes_from_source():
     """bundle_source.py 에 담아 둔 사본. (이름 → 바이트)"""
     out = {}
@@ -801,13 +775,11 @@ def bundle_bytes_from_source():
             continue
     return out
 
-
 def bundle_zip_info(name):
     """같은 원본이면 같은 바이트가 나오도록 시각을 고정한다."""
     info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
     info.compress_type = zipfile.ZIP_DEFLATED
     return info
-
 
 @app.get("/api/bundle")
 def bundle():
