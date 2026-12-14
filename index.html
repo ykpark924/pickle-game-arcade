@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2026.12.14-r3">
+<meta name="app-version" content="2026.12.14-r4">
 <title>게임 공유 플랫폼</title>
 <style>
   :root {
@@ -251,6 +251,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
   }
 
   .reviews-panel {
@@ -1377,7 +1378,7 @@
 
   <div class="foot-row">
     <button type="button" class="ver-chip" id="verChip" title="공지 · 업데이트 내역">
-      <span id="verChipText">v2026.12.14-r3</span><span class="ver-state" id="verChipState">· 공지</span>
+      <span id="verChipText">v2026.12.14-r4</span><span class="ver-state" id="verChipState">· 공지</span>
     </button>
   </div>
 
@@ -1571,7 +1572,16 @@
 </div>
 
 <div id="staticParking" style="display:none;">
-  <a class="btn-primary" id="staticSendLink" href="prompt:게임 공유 플랫폼에서 선택한 게임의 플레이 링크를 채팅으로 보내 주세요.">채팅창으로 보내기</a>
+  <!-- ▶ 바로 실행하기 — 스크립트로 만든 <a> 가 아니라 이 파일에 직접 쓴 고정 링크라야
+       미니앱 웹뷰가 새 창으로 열어 준다. 게임 주소를 바꾸면 이 href 도 함께 고친다. -->
+  <a class="btn-primary" id="staticPlay1" href="https://the-way-of-big-fury-prototype.driedgoat8.chatgpt.site/?play=pickle" target="_blank" rel="noopener">▶ 바로 실행하기</a>
+  <a class="btn-primary" id="staticPlay2" href="https://rarics-cloud.github.io/DungeonParticle/" target="_blank" rel="noopener">▶ 바로 실행하기</a>
+  <!-- 고정 링크가 없는 게임(주소를 바꿨거나 새로 올린 게임)은 채팅으로 이어서 연다.
+       카드마다 하나씩 돌려 쓰므로 필요한 만큼만 둔다. -->
+  <a class="btn-primary" id="staticPlayChat1" href="prompt:게임 공유 플랫폼에서 고른 게임의 실행 링크를 채팅으로 보내 주세요.">▶ 채팅에서 열기</a>
+  <a class="btn-primary" id="staticPlayChat2" href="prompt:게임 공유 플랫폼에서 고른 게임의 실행 링크를 채팅으로 보내 주세요.">▶ 채팅에서 열기</a>
+  <a class="btn-primary" id="staticPlayChat3" href="prompt:게임 공유 플랫폼에서 고른 게임의 실행 링크를 채팅으로 보내 주세요.">▶ 채팅에서 열기</a>
+  <a class="btn-secondary" id="staticSendLink" href="prompt:게임 공유 플랫폼에서 선택한 게임의 플레이 링크를 채팅으로 보내 주세요.">채팅창으로 보내기</a>
   <a class="btn-secondary" id="staticCheckBuild" href="prompt:게임 공유 플랫폼에서 선택한 게임의 외부 링크/빌드 내장 가능 여부를 판별해 주세요.">내장 빌드 판별</a>
   <a class="btn-secondary" id="staticRebuildBuild" href="prompt:게임 공유 플랫폼에서 선택한 게임을 최신 소스로 다시 빌드해 주세요.">다시 빌드하기</a>
   <a class="btn-danger" id="staticDeleteBuildApp" href="prompt:게임 공유 플랫폼에서 선택한 게임에 연결된 내장 미니앱을 삭제해 주세요.">연결 미니앱 삭제</a>
@@ -1622,6 +1632,20 @@
   var staticCheckBuild = document.getElementById("staticCheckBuild");
   var staticRebuildBuild = document.getElementById("staticRebuildBuild");
   var staticDeleteBuildApp = document.getElementById("staticDeleteBuildApp");
+  var staticPlayAnchors = [];
+  var staticPlayChatAnchors = [];
+  (function () {
+    var playIds = ["staticPlay1", "staticPlay2"];
+    for (var i = 0; i < playIds.length; i++) {
+      var el = document.getElementById(playIds[i]);
+      if (el) staticPlayAnchors.push(el);
+    }
+    var chatIds = ["staticPlayChat1", "staticPlayChat2", "staticPlayChat3"];
+    for (var j = 0; j < chatIds.length; j++) {
+      var cel = document.getElementById(chatIds[j]);
+      if (cel) staticPlayChatAnchors.push(cel);
+    }
+  })();
   var selectedGameId = null;
 
   var noticeBtn = document.getElementById("noticeBtn");
@@ -1633,6 +1657,56 @@
   var noticeSub = document.getElementById("noticeSub");
   var noticeClose = document.getElementById("noticeClose");
   var noticeOk = document.getElementById("noticeOk");
+
+  // 주소 비교용 — 끝의 슬래시·공백만 정리하고 쿼리는 그대로 둔다.
+  function urlKey(u) {
+    return String(u == null ? "" : u).trim().replace(/\/+$/, "");
+  }
+
+  function findGameByUrl(url) {
+    var key = urlKey(url);
+    if (!key) return null;
+    for (var i = 0; i < games.length; i++) {
+      if (urlKey(games[i].url) === key) return games[i];
+    }
+    return null;
+  }
+
+  // 이 게임 주소와 짝을 이루는 고정 ▶ 바로 실행하기 링크가 있으면 그것을 돌려 준다.
+  function playAnchorFor(g) {
+    var key = urlKey(g && g.url);
+    if (!key) return null;
+    for (var i = 0; i < staticPlayAnchors.length; i++) {
+      if (urlKey(staticPlayAnchors[i].getAttribute("href")) === key) return staticPlayAnchors[i];
+    }
+    return null;
+  }
+
+  // 고정 링크는 한 번만 묶는다. 누를 때 그 링크의 주소에 맞는 게임을 다시 찾으므로
+  // 새로고침으로 게임 목록이 바뀌어도 그대로 동작한다.
+  function bindStaticPlay() {
+    staticPlayAnchors.forEach(function (a) {
+      a.addEventListener("click", function () {
+        var target = findGameByUrl(a.getAttribute("href"));
+        if (!target) return;
+        selectGame(target);
+        trackPlay(target.id);
+      });
+    });
+    staticPlayChatAnchors.forEach(function (a) {
+      a.addEventListener("click", function () {
+        var id = a.getAttribute("data-game-id");
+        if (!id) return;
+        for (var i = 0; i < games.length; i++) {
+          if (String(games[i].id) === String(id)) {
+            selectGame(games[i]);
+            trackPlay(games[i].id);
+            return;
+          }
+        }
+      });
+    });
+  }
 
   function selectGame(g) {
     if (!g) return;
@@ -1778,6 +1852,10 @@
     staticParking.appendChild(staticCheckBuild);
     staticParking.appendChild(staticRebuildBuild);
     staticParking.appendChild(staticDeleteBuildApp);
+    // 먼저 모두 숨김 자리로 되돌린 뒤, 이번에 보여 줄 카드에만 다시 붙인다.
+    staticPlayAnchors.forEach(function (a) { staticParking.appendChild(a); });
+    staticPlayChatAnchors.forEach(function (a) { staticParking.appendChild(a); });
+    var playChatCursor = 0;
     gamesList.textContent = "";
     if (!games || games.length === 0) {
       var empty = document.createElement("div");
@@ -1889,6 +1967,16 @@
       var left = document.createElement("div");
       left.className = "game-actions-left";
 
+      // ▶ 바로 실행하기 — 방장뿐 아니라 참가자·보기 전용에서도 같은 자리에 보인다.
+      // 고정 링크가 없는 게임은 ▶ 채팅에서 열기로 이어진다.
+      var playEl = playAnchorFor(g);
+      if (!playEl && playChatCursor < staticPlayChatAnchors.length) {
+        playEl = staticPlayChatAnchors[playChatCursor];
+        playChatCursor += 1;
+        playEl.setAttribute("data-game-id", String(g.id));
+        playEl.setAttribute("data-game-title", g.title || "");
+      }
+
       var copyBtn = document.createElement("button");
       copyBtn.type = "button";
       copyBtn.className = "btn-secondary";
@@ -1917,6 +2005,7 @@
         panel.classList.toggle("open", !!openReviewGameIds[g.id]);
       });
 
+      if (playEl) left.appendChild(playEl);
       left.appendChild(copyBtn);
       if (myRole === "owner") {
         var isBuilt = (g.build_mode === "embedded" || !!g.internal_url);
@@ -2425,7 +2514,7 @@
   // '본 버전'은 사람마다 따로 남긴다 — 미니앱의 localStorage 는 이 앱을 쓰는 모두가 함께
   // 쓰는 곳이라, 한 사람이 확인했다고 다른 사람의 새 소식까지 닫히면 안 된다.
   var NOTICE_SEEN_PREFIX = "gah_notice_seen:";
-  var PAGE_VERSION = "2026.12.14-r3";
+  var PAGE_VERSION = "2026.12.14-r4";
   var myUserId = "";
   var serverVersion = "";
   var noticeOpened = false;
@@ -2435,6 +2524,15 @@
   } catch (e) {}
 
   var RELEASES = [
+    {
+      v: "2026.12.14-r4",
+      when: "2026-12-14",
+      title: "▶ 바로 실행하기",
+      items: [
+        "게임 카드마다 ▶ 바로 실행하기 버튼을 추가해 한 번에 게임을 열 수 있어요.",
+        "용호유희·던전파티클은 카드에서 바로 열리고, 주소를 바꾸었거나 새로 올린 게임은 ▶ 채팅에서 열기로 이어져요."
+      ]
+    },
     {
       v: "2026.12.14-r3",
       when: "2026-12-14",
@@ -2945,6 +3043,7 @@
 
   renderVerChip();
   renderRole();
+  bindStaticPlay();
   renderGames();
   renderDeletions();
   loadGames();

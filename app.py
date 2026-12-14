@@ -15,7 +15,7 @@ from flask import Flask, jsonify, request, Response
 app = Flask(__name__)
 
 # 페이지(index.html)의 <meta name="app-version"> 와 함께 올린다.
-APP_VERSION = "2026.12.14-r3"
+APP_VERSION = "2026.12.14-r4"
 
 # --- 제작자가 만든 다른 앱 목록 (공용 모듈) ----------------------------------
 # 목록은 mini-apps/_shared/dev_app_list.json 한 곳에만 두고, tools/sync_dev_app_list.py 가
