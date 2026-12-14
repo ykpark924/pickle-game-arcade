@@ -23,7 +23,7 @@ cd pickle-game-arcade
 - `qr.js` 는 페이지가 상대 경로로 불러 쓰는 QR 그리기 스크립트입니다. 빠지면 `📱 QR 공유` 가 빈칸으로 보입니다.
 - `bundle_source.py` 는 손대지 않습니다. 앱 안 `📲 앱 설치` 의 설치 파일(.zip)이 이 사본에서 페이지를 꺼냅니다.
 
-**3. 설치 — 보안 플래그 `--received` 필수**
+**3. 설치 — 받은 코드 표시 `--received` 필수**
 
 ```bash
 mini-app create index.html --icon 🎮 --received
