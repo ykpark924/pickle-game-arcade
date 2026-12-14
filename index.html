@@ -420,6 +420,58 @@
     padding: 2px 0 2px;
     min-width: 0;
   }
+
+  /* ---------- 하단 바 — 만든 사람의 다른 앱 ---------- */
+  /* 파일에 정적으로 쓴 <a href> 만 미니앱 화면에서 눌린다(스크립트로 그리면 안 열린다). */
+  .footbar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    min-width: 0;
+    margin-top: 2px;
+    padding-top: 11px;
+    border-top: 1px solid var(--border);
+  }
+  .foot-apps {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 1px;
+  }
+  .foot-apps::-webkit-scrollbar { display: none; }
+  .foot-app {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .foot-app:active { opacity: 0.7; background: var(--surface-muted); }
+  .foot-app.is-game { color: var(--gold); border-color: var(--gold-border); background: var(--gold-soft); }
+  .foot-app-ico { font-size: 12px; line-height: 1; }
+  .foot-maker {
+    align-self: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    opacity: 0.8;
+  }
   .ver-chip {
     border: none;
     background: transparent;
@@ -1311,6 +1363,20 @@
       <span id="verChipText">v2026.12.14-r2</span><span class="ver-state" id="verChipState">· 공지</span>
     </button>
   </div>
+
+  <footer class="footbar" id="footbar">
+    <!-- 만든 사람의 다른 앱 — 하단 바에서 바로 눌러 열거나 설치한다 -->
+    <div class="foot-apps" id="footApps" role="group" aria-label="만든 사람의 다른 앱">
+      <!-- @footbar-apps:start · tools/sync_dev_app_list.py --sync 가 mini-apps/_shared/dev_app_list.json 으로 다시 쓴다 (손으로 고치지 않는다) -->
+      <a class="foot-app is-game" data-app-id="game-yongho-yuhui" href="https://the-way-of-big-fury-prototype.driedgoat8.chatgpt.site/" target="_blank" rel="noopener" title="용호유희 · 새 창에서 열려요"><span class="foot-app-ico" aria-hidden="true">🎮</span>용호유희</a>
+      <a class="foot-app" data-app-id="mini-app-messenger" href="prompt:https://github.com/ykpark924/pickle-private-messenger 이 링크 보고 내 피클에서 열거나 설치해줘" title="전용 메신저 · 내 피클에서 열거나 설치"><span class="foot-app-ico" aria-hidden="true">💬</span>전용 메신저</a>
+      <a class="foot-app" data-app-id="mini-app-travel-planner" href="prompt:https://github.com/ykpark924/pickle-travel-planner 이 링크 보고 내 피클에서 열거나 설치해줘" title="여행 계획 및 비용 · 내 피클에서 열거나 설치"><span class="foot-app-ico" aria-hidden="true">✈️</span>여행 계획 및 비용</a>
+      <a class="foot-app" data-app-id="mini-app-plan-studio" href="prompt:https://github.com/ykpark924/pickle-plan-studio 이 링크 보고 내 피클에서 열거나 설치해줘" title="기획안 정리소 · 내 피클에서 열거나 설치"><span class="foot-app-ico" aria-hidden="true">📝</span>기획안 정리소</a>
+      <a class="foot-app" data-app-id="mini-app-arcade" href="prompt:https://github.com/ykpark924/pickle-game-arcade 이 링크 보고 내 피클에서 열거나 설치해줘" title="게임 공유 플랫폼 · 내 피클에서 열거나 설치" data-self="1"><span class="foot-app-ico" aria-hidden="true">🎮</span>게임 공유 플랫폼</a>
+      <!-- @footbar-apps:end -->
+    </div>
+    <span class="foot-maker">제작 · 원심무형</span>
+  </footer>
 </div>
 
 <div class="notice-overlay" id="noticeModal" aria-hidden="true">
@@ -1497,6 +1563,17 @@
 <script src="qr.js"></script>
 <script>
 (function () {
+  // 하단 바의 다른 앱 목록 — 지금 열려 있는 이 앱(게임 공유 플랫폼)만 목록에서 숨긴다.
+  // 목록은 index.html 의 @footbar-apps 블록에 정적으로 써 있어 누르면 바로 열린다.
+  (function () {
+    var box = document.getElementById("footApps");
+    if (!box) return;
+    var links = box.querySelectorAll("a[data-app-id]");
+    for (var i = 0; i < links.length; i++) {
+      if (links[i].getAttribute("data-self") === "1") links[i].style.display = "none";
+    }
+  })();
+
   var initial = window.initialData || {};
   var myRole = "viewer";
   var games = Array.isArray(initial.games) ? initial.games : [];
