@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2026.12.14-r2">
+<meta name="app-version" content="2026.12.14-r3">
 <title>게임 공유 플랫폼</title>
 <style>
   :root {
@@ -88,6 +88,22 @@
     gap: 6px;
     flex-wrap: wrap;
   }
+  /* 👥 사용자 수 — 방장(owner)에게만 보이는 배지 */
+  .users-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--accent);
+    background: var(--accent-soft, rgba(120, 160, 255, 0.14));
+    color: var(--accent);
+    font-size: 11.5px;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .users-badge[hidden] { display: none; }
   /* 좌은 폰에서는 제목이 한 줄을 다 쓰고, 버튼들이 그 아래 줄에 모인다. */
   @media (max-width: 559px) {
     .header { flex-wrap: wrap; }
@@ -1278,6 +1294,7 @@
       <span class="sub" id="roleSub">관리자: 박영규</span>
     </div>
     <div class="header-actions">
+      <span class="users-badge" id="usersBadge" hidden>👥 사용자 1명</span>
       <button type="button" class="btn-secondary" id="refreshBtn">🔄 새로고침</button>
       <button type="button" class="btn-secondary" id="quickQrBtn">📱 QR 공유</button>
       <button type="button" class="install-btn" id="installBtn" title="📲 앱 설치 · 내 피클에 이 플랫폼 설치하기 / 설치 파일(.zip)">📲 앱 설치</button>
@@ -1360,7 +1377,7 @@
 
   <div class="foot-row">
     <button type="button" class="ver-chip" id="verChip" title="공지 · 업데이트 내역">
-      <span id="verChipText">v2026.12.14-r2</span><span class="ver-state" id="verChipState">· 공지</span>
+      <span id="verChipText">v2026.12.14-r3</span><span class="ver-state" id="verChipState">· 공지</span>
     </button>
   </div>
 
@@ -1579,6 +1596,7 @@
   var games = Array.isArray(initial.games) ? initial.games : [];
   var deletions = Array.isArray(initial.deletions) ? initial.deletions : [];
   var stats = initial.stats || {};
+  var ownerStats = initial.owner_stats || null;
   var openReviewGameIds = {};
   var openDeletions = false;
 
@@ -1644,6 +1662,25 @@
     if (statsSection) {
       statsSection.style.display = myRole === "owner" ? "block" : "none";
     }
+    renderUsersBadge();
+  }
+
+  // 👥 사용자 수 — 방장(owner)일 때만, 서버가 owner_stats 를 준 경우에만 그린다
+  function renderUsersBadge() {
+    var el = document.getElementById("usersBadge");
+    if (!el) return;
+    var total = ownerStats ? (parseInt(ownerStats.total_users, 10) || 0) : 0;
+    if (myRole !== "owner" || total <= 0) {
+      el.hidden = true;
+      el.textContent = "";
+      el.removeAttribute("title");
+      return;
+    }
+    var others = parseInt(ownerStats.member_users, 10) || 0;
+    el.textContent = "👥 사용자 " + total + "명";
+    el.title = "이 플랫폼을 본인 포함 " + total + "명이 쓰고 있어요" +
+      (others > 0 ? " (나 말고 " + others + "명)" : "");
+    el.hidden = false;
   }
 
   function trackPlay(gameId) {
@@ -2300,6 +2337,7 @@
         myRole = d.role || "owner";
         myUserId = d.user_id || "";
         serverVersion = d.app_version || "";
+        ownerStats = d.owner_stats || null;
         games = d.games || [];
         deletions = d.deletions || [];
         stats = d.stats || {};
@@ -2387,7 +2425,7 @@
   // '본 버전'은 사람마다 따로 남긴다 — 미니앱의 localStorage 는 이 앱을 쓰는 모두가 함께
   // 쓰는 곳이라, 한 사람이 확인했다고 다른 사람의 새 소식까지 닫히면 안 된다.
   var NOTICE_SEEN_PREFIX = "gah_notice_seen:";
-  var PAGE_VERSION = "2026.12.14-r2";
+  var PAGE_VERSION = "2026.12.14-r3";
   var myUserId = "";
   var serverVersion = "";
   var noticeOpened = false;
@@ -2397,6 +2435,16 @@
   } catch (e) {}
 
   var RELEASES = [
+    {
+      v: "2026.12.14-r3",
+      when: "2026-12-14",
+      title: "👥 사용자 수 · 외부 통신 보안 정리",
+      items: [
+        "관리자(방장) 화면 위쪽에 👥 사용자 N명 배지가 생겼어요. 이 플랫폼을 함께 쓰는 사람 수를 관리자만 볼 수 있어요.",
+        "게임이 외부와 통신할 때 반드시 그 게임에 정해 둔 주소 안에서만 오가도록 막았어요 (다른 주소·안쪽 망으로는 나가지 않아요).",
+        "게임·리뷰·QR 공유·내장 실행은 그대로예요."
+      ]
+    },
     {
       v: "2026.12.14-r2",
       when: "2026-12-14",

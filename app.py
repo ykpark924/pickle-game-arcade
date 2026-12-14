@@ -1,6 +1,8 @@
 import base64
 import io
+import ipaddress
 import os
+import re
 import sqlite3
 import time
 import zipfile
@@ -13,7 +15,7 @@ from flask import Flask, jsonify, request, Response
 app = Flask(__name__)
 
 # 페이지(index.html)의 <meta name="app-version"> 와 함께 올린다.
-APP_VERSION = "2026.12.14-r2"
+APP_VERSION = "2026.12.14-r3"
 
 # --- 제작자가 만든 다른 앱 목록 (공용 모듈) ----------------------------------
 # 목록은 mini-apps/_shared/dev_app_list.json 한 곳에만 두고, tools/sync_dev_app_list.py 가
@@ -124,6 +126,26 @@ def get_db():
     )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_reviews_game ON reviews(game_id, id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_events_type ON platform_events(event_type, game_id, user_id)")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS app_meta (
+            k TEXT PRIMARY KEY,
+            v TEXT NOT NULL DEFAULT ''
+        )
+        """
+    )
+    # 사람 수 (방장만 본다). 정상 호출(owner·member)마다 사람별 한 줄씩 남긴다.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS app_visitors (
+            user_id TEXT PRIMARY KEY,
+            name TEXT NOT NULL DEFAULT '',
+            role TEXT NOT NULL DEFAULT '',
+            first_seen INTEGER NOT NULL DEFAULT 0,
+            last_seen INTEGER NOT NULL DEFAULT 0
+        )
+        """
+    )
     conn.commit()
     return conn
 
@@ -136,12 +158,156 @@ def get_caller():
     return user_id or "anonymous", role
 
 
+# --- 사람 수 (방장만 본다) ---------------------------------------------------
+def record_visitor(conn, user_id, role, name=""):
+    """정상 호출(owner·member)을 사람별 한 줄로 남긴다. 익명(viewer)은 기록하지 않는다."""
+    user_id = (user_id or "").strip()
+    if not user_id or user_id == "anonymous" or role not in ("owner", "member"):
+        return
+    now = int(time.time() * 1000)
+    try:
+        conn.execute(
+            "INSERT INTO app_visitors (user_id, name, role, first_seen, last_seen)"
+            " VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET"
+            " last_seen = excluded.last_seen,"
+            " role = CASE WHEN app_visitors.role = 'owner' THEN 'owner' ELSE excluded.role END,"
+            " name = CASE WHEN excluded.name != '' THEN excluded.name ELSE app_visitors.name END",
+            (user_id, (name or "").strip()[:24], role, now, now),
+        )
+        conn.commit()
+    except sqlite3.Error:
+        pass
+
+
+def owner_stats(conn):
+    """방장 화면에만 내려 줄 사람 수. total_users = 본인 포함, member_users = 본인 외."""
+    try:
+        rows = conn.execute("SELECT user_id, role FROM app_visitors").fetchall()
+    except sqlite3.Error:
+        return {"total_users": 0, "member_users": 0}
+    members = 0
+    for r in rows:
+        if (r["role"] or "") == "owner":
+            continue
+        members += 1
+    # 방장 줄이 아직 없으면 본인을 포함한 수로 본다
+    return {"total_users": len(rows), "member_users": members}
+
+
+def seed_app_visitors(conn):
+    """처음 한 번: 이미 이 플랫폼을 쓰던 사람(게임 등록자·접속·플레이·리뷰)을 사람 수에 채운다."""
+    try:
+        row = conn.execute("SELECT v FROM app_meta WHERE k = 'migr_app_visitors'").fetchone()
+    except sqlite3.Error:
+        row = None
+    if row and row["v"] == "1":
+        return
+    people = set()
+
+    def add(uid):
+        uid = (uid or "").strip()
+        if uid and uid != "anonymous":
+            people.add(uid)
+
+    for r in conn.execute("SELECT creator_id FROM games").fetchall():
+        add(r["creator_id"])
+    for r in conn.execute("SELECT DISTINCT user_id FROM platform_events").fetchall():
+        add(r["user_id"])
+    for r in conn.execute("SELECT DISTINCT reviewer_id FROM reviews").fetchall():
+        add(r["reviewer_id"])
+    now = int(time.time() * 1000)
+    for uid in people:
+        try:
+            conn.execute(
+                "INSERT INTO app_visitors (user_id, name, role, first_seen, last_seen)"
+                " VALUES (?, '', 'member', ?, ?) ON CONFLICT(user_id) DO NOTHING",
+                (uid, now, now),
+            )
+        except sqlite3.Error:
+            pass
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS app_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL DEFAULT '')"
+    )
+    conn.execute(
+        "INSERT INTO app_meta (k, v) VALUES ('migr_app_visitors', '1')"
+        " ON CONFLICT(k) DO UPDATE SET v = excluded.v"
+    )
+    conn.commit()
+
+
+@app.before_request
+def _touch_app_visitor():
+    """이 앱을 여는 정상 호출마다 그 사람을 사람 수에 남긴다 (익명은 빠진다)."""
+    if not request.path.startswith("/api/"):
+        return None
+    user_id, role = get_caller()
+    if not user_id or user_id == "anonymous" or role not in ("owner", "member"):
+        return None
+    try:
+        conn = get_db()
+        try:
+            record_visitor(conn, user_id, role)
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001  (사람 수 기록 때문에 요청을 막지 않는다)
+        pass
+    return None
+
+
 def is_valid_http_url(url):
     try:
         p = urlparse(url)
         return p.scheme in ("http", "https") and bool(p.netloc)
     except Exception:
         return False
+
+
+def is_private_host(host):
+    """안쪽/사설 주소인가 (SSRF 차단). 이름은 그대로 두고 IP만 본다."""
+    host = (host or "").strip().lower().strip("[]")
+    if not host:
+        return True
+    if host in ("localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback"):
+        return True
+    if host.endswith((".local", ".localhost", ".internal", ".home.arpa")):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return not ip.is_global
+
+
+def safe_proxy_target(base_url, subpath):
+    """게임별 통신 대상(base) 안의 상대 경로만 목적지로 삼는다.
+
+    절대 URL(http://, https://, //)이나 내부·사설 IP 로 가는 길을 원천 차단한다.
+    돌려주는 값: (목적지 URL, "") 또는 ("", 거절 이유)
+    """
+    if not is_valid_http_url(base_url):
+        return "", "유효하지 않은 외부 URL입니다."
+    base = urlparse(base_url)
+    if is_private_host(base.hostname):
+        return "", "안쪽 주소로는 연결할 수 없습니다."
+    path = (subpath or "").strip()
+    if not path:
+        return base_url, ""
+    low = path.lower()
+    if "\\" in path or path.startswith("//") or "@" in path:
+        return "", "경로에는 주소를 넣을 수 없습니다."
+    if re.match(r"^[a-z][a-z0-9+.\-]*:", low):
+        return "", "경로에는 주소를 넣을 수 없습니다."
+    target = urljoin(base_url.rstrip("/") + "/", path)
+    if not is_valid_http_url(target):
+        return "", "유효하지 않은 외부 URL입니다."
+    got = urlparse(target)
+    if got.scheme != base.scheme or (got.hostname or "").lower() != (base.hostname or "").lower():
+        return "", "이 게임의 통신 대상 밖으로는 나갈 수 없습니다."
+    if (got.port or 0) != (base.port or 0):
+        return "", "이 게임의 통신 대상 밖으로는 나갈 수 없습니다."
+    if is_private_host(got.hostname):
+        return "", "안쪽 주소로는 연결할 수 없습니다."
+    return target, ""
 
 
 def fetch_games_payload(conn, user_id=None, role=None):
@@ -272,6 +438,13 @@ def list_games():
         games = fetch_games_payload(conn, user_id, role)
         deletions = fetch_deletions_payload(conn)
         stats = fetch_stats_payload(conn)
+        if role == "owner":
+            # 사람 수는 방장에게만. seed 는 방장 신원을 아는 이 순간에만 돌린다.
+            try:
+                seed_app_visitors(conn)
+            except sqlite3.Error:
+                pass
+            record_visitor(conn, user_id, role)
         return jsonify(
             ok=True,
             role=role,
@@ -281,6 +454,8 @@ def list_games():
             games=games,
             deletions=deletions,
             stats=stats,
+            # 사람 수는 방장에게만 나간다 (다른 응답에는 이 열쇠 자체가 없다)
+            **({"owner_stats": owner_stats(conn)} if role == "owner" else {}),
             dev_apps=DEV_APPS,
         )
     finally:
@@ -501,6 +676,10 @@ def update_game_build(game_id):
 
 @app.route("/api/proxy/<int:game_id>", methods=["GET", "POST", "PUT", "DELETE"])
 def proxy_game_api(game_id):
+    # ① 이 플랫폼을 함께 쓰는 사람(owner·member)만 프록시를 쓸 수 있다. 익명·보기 전용은 막는다.
+    user_id, role = get_caller()
+    if not user_id or user_id == "anonymous" or role not in ("owner", "member"):
+        return jsonify(ok=False, error="이 플랫폼을 함께 쓰는 사람만 쓸 수 있어요."), 403
     conn = get_db()
     try:
         row = conn.execute(
@@ -511,11 +690,10 @@ def proxy_game_api(game_id):
     if not row or not row["api_proxy_target"]:
         return jsonify(ok=False, error="이 게임에 설정된 외부 통신 대상이 없습니다."), 404
 
-    base_url = row["api_proxy_target"]
-    subpath = (request.args.get("path") or "").lstrip("/")
-    target_url = urljoin(base_url.rstrip("/") + "/", subpath) if subpath else base_url
-    if not is_valid_http_url(target_url):
-        return jsonify(ok=False, error="유효하지 않은 외부 URL입니다."), 400
+    # ② 목적지는 그 게임의 통신 대상 안의 상대 경로만 — 절대 URL·내부망으로는 가지 않는다.
+    target_url, why = safe_proxy_target(row["api_proxy_target"], request.args.get("path") or "")
+    if not target_url:
+        return jsonify(ok=False, error=why or "유효하지 않은 외부 URL입니다."), 400
 
     try:
         resp = requests.request(
@@ -523,6 +701,7 @@ def proxy_game_api(game_id):
             url=target_url,
             json=request.get_json(silent=True) if request.method in ("POST", "PUT") else None,
             timeout=8,
+            allow_redirects=False,
         )
         content_type = resp.headers.get("Content-Type", "application/json")
         return resp.text[:180000], resp.status_code, {"Content-Type": content_type}
