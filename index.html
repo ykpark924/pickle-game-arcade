@@ -1,0 +1,2926 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="app-version" content="2026.12.14-r2">
+<title>게임 공유 플랫폼</title>
+<style>
+  :root {
+    --bg: #f4f5f8;
+    --surface: #ffffff;
+    --surface-muted: #eef0f5;
+    --text: #15181c;
+    --text-muted: #646e7a;
+    --border: rgba(21, 24, 28, 0.09);
+    --accent: #4f46e5;
+    --accent-soft: rgba(79, 70, 229, 0.11);
+    --star: #f59e0b;
+    --danger: #dc2626;
+    /* 설치 창(기준 규격)의 금색 — 제작 표기·설치 상자에 쓴다 */
+    --gold: #a9812f;
+    --gold-soft: rgba(169, 129, 47, 0.12);
+    --gold-border: rgba(169, 129, 47, 0.28);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1015;
+      --surface: #171a22;
+      --surface-muted: #212530;
+      --text: #f1f3f5;
+      --text-muted: #9aa3af;
+      --border: rgba(255, 255, 255, 0.09);
+      --accent: #818cf8;
+      --accent-soft: rgba(129, 140, 248, 0.16);
+      --star: #fbbf24;
+      --danger: #f87171;
+      --gold: #e0bd72;
+      --gold-soft: rgba(224, 189, 114, 0.14);
+      --gold-border: rgba(224, 189, 114, 0.3);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .url-box {
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 7px 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+    word-break: break-all;
+    user-select: all;
+    -webkit-user-select: all;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .header-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  /* 좌은 폰에서는 제목이 한 줄을 다 쓰고, 버튼들이 그 아래 줄에 모인다. */
+  @media (max-width: 559px) {
+    .header { flex-wrap: wrap; }
+    .header-left { flex: 1 1 100%; }
+    .header-actions { flex: 1 1 100%; }
+    .header-actions .btn-secondary { font-size: 11.5px; padding: 6px 9px; }
+    .header-actions .install-btn { font-size: 11.5px; padding: 6px 10px; }
+  }
+  .title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .sub {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .btn-primary {
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 13px;
+    border-radius: 10px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .btn-secondary {
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 11px;
+    border-radius: 9px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-danger {
+    border: none;
+    background: transparent;
+    color: var(--danger);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 8px;
+    cursor: pointer;
+  }
+
+  .form-card {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+  }
+  .form-card.visible { display: flex; }
+
+  input[type="text"], input[type="url"], textarea {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+  }
+  textarea { resize: vertical; min-height: 58px; line-height: 1.45; }
+
+  .error-line {
+    font-size: 12px;
+    color: var(--danger);
+    display: none;
+  }
+  .game-card.is-selected { border-color: var(--accent); }
+  .error-line.visible { display: block; }
+
+  .game-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .game-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .game-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+  }
+  .game-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  .rating-pill {
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--star);
+    background: var(--surface-muted);
+    padding: 4px 9px;
+    border-radius: 999px;
+  }
+
+  .game-desc {
+    font-size: 14px;
+    line-height: 1.48;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .game-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .game-actions-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .reviews-panel {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .reviews-panel.open { display: flex; }
+
+  .review-item {
+    background: var(--surface-muted);
+    border-radius: 10px;
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .review-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .review-author { font-weight: 700; }
+  .review-stars { color: var(--star); font-weight: 700; }
+  .review-comment {
+    font-size: 13px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .review-form {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 4px;
+  }
+  .review-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .stars-picker {
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .star-btn {
+    border: none;
+    background: transparent;
+    font-size: 18px;
+    cursor: pointer;
+    padding: 2px;
+    color: var(--text-muted);
+  }
+  .star-btn.on { color: var(--star); }
+
+  .empty {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 14px;
+    padding: 36px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+
+  .share-guide-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .share-guide-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    user-select: none;
+  }
+  .share-guide-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .share-guide-arrow {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .share-guide-body {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .share-guide-body.open {
+    display: flex;
+  }
+  .guide-step {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .guide-step strong {
+    color: var(--text);
+  }
+  .guide-step span {
+    color: var(--text-muted);
+  }
+  .delete-box {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+  }
+  .delete-box.open { display: flex; }
+  .delete-box-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .deletions-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .deletion-item {
+    font-size: 12px;
+    line-height: 1.45;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--surface-muted);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .deletion-meta { color: var(--text-muted); font-size: 11px; }
+  .build-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    width: fit-content;
+  }
+  .build-badge.embedded { background: #dcfce7; color: #166534; }
+  .build-badge.checking { background: #fef9c3; color: #854d0e; }
+  .build-badge.external_only { background: #f1f5f9; color: #475569; }
+  .build-badge.external { background: #eff6ff; color: #1d4ed8; }
+  .build-note {
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--surface-muted);
+    padding: 7px 10px;
+    border-radius: 8px;
+    line-height: 1.45;
+  }
+
+  /* ---------- 맨 아래 버전 표시 · 공지 입구 ---------- */
+  .foot-row {
+    display: flex;
+    justify-content: center;
+    padding: 2px 0 2px;
+    min-width: 0;
+  }
+  .ver-chip {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    word-break: break-word;
+  }
+  .ver-chip:active { background: var(--surface-muted); }
+  .ver-chip .ver-state { color: var(--accent); }
+  .ver-chip.new .ver-state { color: var(--danger); }
+
+  /* ---------- 📢 공지 · 업데이트 내역 ---------- */
+  body.notice-lock { overflow: hidden; }
+  .notice-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(9, 11, 16, 0.55);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 14px;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+    z-index: 60;
+  }
+  .notice-overlay.open { display: flex; }
+  @media (min-width: 560px) {
+    .notice-overlay { align-items: center; }
+  }
+  .notice-sheet {
+    width: min(560px, 100%);
+    max-width: 100%;
+    max-height: min(86vh, 720px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+  }
+  .notice-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .notice-head > div { min-width: 0; }
+  .notice-title {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .notice-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 3px;
+    line-height: 1.45;
+  }
+  .notice-x {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1;
+    padding: 5px 7px;
+    border-radius: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .notice-body {
+    padding: 12px 16px 8px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+  .notice-now {
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    border-radius: 14px;
+    padding: 12px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .notice-now-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .notice-tag {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: var(--accent);
+  }
+  .notice-ver {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 8px;
+    flex-shrink: 0;
+  }
+  .notice-now-title {
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1.35;
+    word-break: break-word;
+  }
+  .notice-items {
+    margin: 0;
+    padding-left: 17px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .notice-items li {
+    font-size: 12.5px;
+    line-height: 1.5;
+    word-break: break-word;
+  }
+  .notice-update {
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 8px 11px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .notice-past-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text-muted);
+    padding: 2px 1px;
+  }
+  .notice-count {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 999px;
+    padding: 1px 7px;
+  }
+  .notice-past {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+  .notice-item {
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    min-width: 0;
+  }
+  .notice-item > summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 9px 11px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+  }
+  .notice-item > summary::-webkit-details-marker { display: none; }
+  .np-ver {
+    font-weight: 700;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  .np-title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.35;
+    word-break: break-word;
+  }
+  .np-caret {
+    color: var(--text-muted);
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+  .notice-item[open] > summary .np-caret { transform: rotate(180deg); }
+  .notice-item .notice-items { padding: 0 11px 11px 27px; }
+  .notice-foot {
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+  }
+  .notice-foot .btn-primary { min-width: 96px; }
+
+  /* ---------- 📲 앱 설치 · 기준 규격(전용 메신저 r20) ---------- */
+  /* 상단 📲 앱 설치 → 이 시트. 제작 표기 · 이 앱 설치 방법 · 다른 앱 카드 순서는
+     전용 메신저 r20 의 #selfBuildModal 과 같게 맞춘다. */
+  .install-btn {
+    border: 1px solid var(--gold-border);
+    background: linear-gradient(180deg, #f2d391, #d5a244);
+    color: #21160a;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 7px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  }
+  .install-btn:active { opacity: 0.85; }
+
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: none;
+  }
+  .modal.open { display: block; }
+  .modal-back {
+    position: absolute;
+    inset: 0;
+    background: rgba(6, 8, 12, 0.6);
+  }
+  .sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 92dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: var(--surface);
+    border-radius: 18px 18px 0 0;
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  @media (min-width: 640px) {
+    .sheet {
+      left: 50%;
+      right: auto;
+      bottom: auto;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 440px;
+      max-height: 88vh;
+      border-radius: 18px;
+    }
+  }
+  .sheet-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+  }
+  .sheet-head > div { min-width: 0; }
+  .sheet-title { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; }
+  .sheet-sub {
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.4;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .sheet-head .btn-secondary { margin-left: auto; flex-shrink: 0; }
+
+  .build-hero {
+    flex-shrink: 0;
+    padding: 12px 13px 11px;
+    border: 1px solid var(--gold-border);
+    border-radius: 14px;
+    background:
+      radial-gradient(120% 100% at 100% 0%, rgba(224, 189, 114, 0.18), transparent 62%),
+      var(--surface-muted);
+    overflow: hidden;
+  }
+  .build-hero-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .build-hero-kicker {
+    flex: 1;
+    min-width: 0;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--gold);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .build-hero-ver {
+    flex-shrink: 0;
+    padding: 1px 6px;
+    border: 1px solid var(--gold-border);
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--gold);
+  }
+  .build-hero-title {
+    margin: 5px 0 0;
+    font-size: 15px;
+    font-weight: 900;
+    line-height: 1.35;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .build-hero-lead {
+    margin: 5px 0 0;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .build-hero-lead b { color: var(--text); }
+  /* 제작: 원심무형 — 창 맨 위에서 한눈에 보이게 */
+  .build-maker {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    margin-top: 8px;
+    padding: 3px 10px 3px 9px;
+    border: 1px solid var(--gold-border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--gold);
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  .build-maker b { color: var(--text); font-weight: 900; }
+
+  /* 설치 창의 두 묶음 — ① 이 앱 설치 방법 ② 원심무형이 만든 다른 앱 */
+  .build-sec {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    margin-top: 2px;
+    padding-left: 2px;
+  }
+  .build-sec-num {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 19px;
+    height: 19px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #f2d391, #d5a244);
+    color: #21160a;
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+  .build-sec-title {
+    flex-shrink: 0;
+    font-size: 12.5px;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .build-sec-note {
+    min-width: 0;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .build-prime-wrap { flex-shrink: 0; display: flex; flex-direction: column; gap: 5px; }
+  .build-fast { flex-shrink: 0; display: flex; flex-direction: column; gap: 5px; }
+  .build-fast.hidden { display: none; }
+  .build-fast-head { display: flex; align-items: center; gap: 6px; padding-left: 2px; }
+  .build-fast-kicker {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .build-fast-note {
+    min-width: 0;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .build-prime {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    min-height: 62px;
+    padding: 11px 13px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #7c3aed, #4f46e5);
+    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    color: #ffffff;
+    font-family: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .build-prime:active { opacity: 0.92; }
+  .build-prime-ico {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.2);
+    font-size: 19px;
+    line-height: 1;
+  }
+  .build-prime .build-send-title { font-size: 14px; }
+  .build-prime .build-send-sub { font-size: 10.5px; opacity: 0.85; }
+  .build-send {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    min-height: 54px;
+    padding: 10px 12px;
+    border-radius: 13px;
+    background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+    font-family: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .build-send:active { opacity: 0.92; }
+  .build-send-ico {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.22);
+    font-size: 17px;
+    line-height: 1;
+  }
+  .build-send-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .build-send-title {
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .build-send-sub {
+    font-size: 10.5px;
+    font-weight: 700;
+    opacity: 0.82;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .build-send-chev { flex-shrink: 0; margin-left: auto; font-size: 15px; font-weight: 900; opacity: 0.8; }
+
+  /* GitHub 한 줄 복사 — 주소 한 줄과 복사 버튼만 */
+  .build-cmd {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 10px 11px 11px;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: var(--surface-muted);
+  }
+  .build-cmd-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .build-cmd-kicker {
+    flex-shrink: 0;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--gold-soft);
+    color: var(--gold);
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .build-cmd-note {
+    min-width: 0;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .build-cmd-url {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 8px 9px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text);
+    font-family: "JetBrains Mono", Pretendard, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+  }
+  .build-cmd-url:focus { outline: 2px solid var(--gold-border); outline-offset: 1px; }
+  .build-cmd-copy {
+    flex-shrink: 0;
+    min-width: 58px;
+    min-height: 30px;
+    margin-left: auto;
+    padding: 4px 12px;
+    border: 1px solid var(--gold-border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--gold);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1.2;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .build-cmd-copy:active { opacity: 0.85; }
+  .build-cmd-help {
+    margin: 0;
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  /* 설치 파일(.zip) — 누르는 순간 저장되도록 준비되면 href(blob:)가 붙는다 */
+  .build-dl {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    min-height: 58px;
+    padding: 10px 12px;
+    border: none;
+    border-radius: 13px;
+    background: linear-gradient(180deg, #f2d391, #d5a244);
+    color: #21160a;
+    font-family: inherit;
+    font-size: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .build-dl:active { opacity: 0.92; }
+  .build-dl[aria-disabled="true"] { opacity: 0.5; cursor: default; box-shadow: none; }
+  .build-dl-chip {
+    display: none;
+    flex-shrink: 0;
+    margin-left: auto;
+    padding: 3px 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.55);
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .build-dl[data-state="ready"] .build-dl-chip,
+  .build-dl[data-state="done"] .build-dl-chip,
+  .build-dl[data-state="busy"] .build-dl-chip,
+  .build-dl[data-state="error"] .build-dl-chip { display: inline-flex; align-items: center; }
+  .build-dl[data-state="ready"] .build-dl-ico { animation: build-pop 1.6s ease-in-out infinite; }
+  @keyframes build-pop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+  @keyframes build-spin { to { transform: rotate(360deg); } }
+  .build-dl-ico {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.45);
+    font-size: 18px;
+    line-height: 1;
+  }
+  .build-dl-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .build-dl-title { font-size: 13.5px; font-weight: 900; letter-spacing: -0.01em; }
+  .build-dl-sub { font-size: 10.5px; font-weight: 700; opacity: 0.72; overflow-wrap: anywhere; }
+  .build-dl[data-state="busy"] .build-dl-ico { animation: build-spin 1.1s linear infinite; }
+  .build-dl[data-state="done"] { background: linear-gradient(180deg, #cde8c9, #93c98c); color: #10240f; }
+  .build-dl[data-state="error"] { background: linear-gradient(180deg, #f6c9c9, #e08b8b); color: #2a0d0d; }
+
+  /* 안드로이드에서 .zip 을 받은 뒤 — 공유창에서 바로 누르면 설치가 안 된다 */
+  .build-android {
+    flex-shrink: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+    padding: 9px 10px;
+    border: 1px dashed var(--gold-border);
+    border-radius: 12px;
+    background: var(--gold-soft);
+  }
+  .build-android-ico { flex-shrink: 0; font-size: 14px; line-height: 1.35; }
+  .build-android-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .build-android-body b { color: var(--text); font-weight: 800; }
+
+  .build-status {
+    flex-shrink: 0;
+    min-width: 0;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--text-muted);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .build-status:empty { display: none; }
+  .build-status.error { color: var(--danger); }
+  .build-status.ok { color: var(--gold); }
+
+  .build-steps {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .build-steps li {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-muted);
+    font-size: 12px;
+    line-height: 1.45;
+    min-width: 0;
+  }
+  .build-step-num {
+    flex-shrink: 0;
+    width: 19px;
+    height: 19px;
+    margin-top: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--gold-border);
+    border-radius: 999px;
+    background: var(--gold-soft);
+    color: var(--gold);
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+  .build-steps b { display: block; color: var(--text); font-weight: 800; word-break: keep-all; }
+  .build-step-sub {
+    display: block;
+    margin-top: 1px;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--text-muted);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  /* 원심무형이 만든 다른 앱 — 이 파일에 직접 쓴 고정 <a href> 만 앱 안에서 열린다.
+     목록은 tools/sync_dev_app_list.py 가 mini-apps/_shared/dev_app_list.json 으로 다시 쓴다. */
+  .dev-promo {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+  .dev-promo-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    padding: 10px 11px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-muted);
+    color: var(--text);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dev-promo-item:active { opacity: 0.85; }
+  .dev-promo-item.is-game {
+    border-color: var(--gold-border);
+    background: linear-gradient(180deg, #f2d391, #d5a244);
+    color: #21160a;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  }
+  .dev-promo-ico {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--surface);
+    font-size: 16px;
+    line-height: 1;
+  }
+  .dev-promo-item.is-game .dev-promo-ico { background: rgba(255, 255, 255, 0.45); }
+  .dev-promo-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .dev-promo-title {
+    font-size: 12.5px;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .dev-promo-sub {
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.4;
+    opacity: 0.72;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .dev-promo-chev { flex-shrink: 0; margin-left: auto; font-size: 15px; font-weight: 900; opacity: 0.55; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="header">
+    <div class="header-left">
+      <h1 class="title">게임 공유 플랫폼</h1>
+      <span class="sub" id="roleSub">관리자: 박영규</span>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn-secondary" id="refreshBtn">🔄 새로고침</button>
+      <button type="button" class="btn-secondary" id="quickQrBtn">📱 QR 공유</button>
+      <button type="button" class="install-btn" id="installBtn" title="📲 앱 설치 · 내 피클에 이 플랫폼 설치하기 / 설치 파일(.zip)">📲 앱 설치</button>
+      <button type="button" class="btn-secondary" id="noticeBtn">📢 공지</button>
+      <a class="btn-secondary" id="ownerBuildPrompt" href="prompt:외부 게임 링크나 파일을 보낼게요. 플랫폼 내장 실행이 가능한지 판별해 주세요." style="display:none;">외부 링크·빌드 판별</a>
+      <button type="button" class="btn-primary" id="toggleAddBtn">+ 게임 올리기</button>
+    </div>
+  </header>
+
+  <form class="form-card" id="addForm">
+    <input type="text" id="gTitle" placeholder="게임 제목" maxlength="60">
+    <input type="text" id="gAuthor" placeholder="만든이 이름" maxlength="30">
+    <input type="text" id="gUrl" placeholder="게임 링크 (https://...)">
+    <textarea id="gDesc" placeholder="게임 소개나 조작 방법 (선택)"></textarea>
+    <div class="error-line" id="addErr"></div>
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button type="button" class="btn-secondary" id="cancelAddBtn">취소</button>
+      <button type="submit" class="btn-primary">등록하기</button>
+    </div>
+  </form>
+
+  <div id="viewerRequestBanner" class="share-guide-card" style="display:none; border-color: var(--accent); background: #eff6ff;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <span style="font-size:13px; font-weight:700; color:#1d4ed8;">게임을 직접 등록하고 싶으신가요?</span>
+      <span style="font-size:18px; line-height:1;">☝️</span>
+    </div>
+    <div style="font-size:12px; color:#1e3a8a; line-height:1.5;">
+      화면 <strong>맨 오른쪽 위 <code>⋯</code></strong> 버튼을 누른 뒤 <strong><code>사용 요청</code></strong>을 눌러 주세요.<br>
+      관리자(박영규)가 수락하면 바로 게임을 올리고 리뷰를 남길 수 있어요.
+    </div>
+  </div>
+
+  <div id="ownerRevBox" class="form-card" style="display:none; border-color: var(--accent);">
+    <div style="font-size:13px; font-weight:700; color:var(--accent);">🛠️ 관리자 전용 · 플랫폼 추가 수정 요청</div>
+    <textarea id="ownerRevInput" placeholder="게임 공유 플랫폼에 추가하거나 고칠 내용을 적어 주세요" maxlength="800"></textarea>
+    <div style="display:flex; justify-content:flex-end;">
+      <a class="btn-primary" href="prompt:게임 공유 플랫폼 상단에 적은 플랫폼 수정 사항을 반영해 주세요.">수정 요청 보내기</a>
+    </div>
+  </div>
+
+  <div class="share-guide-card" id="shareGuide">
+    <div class="share-guide-head" id="toggleGuideBtn">
+      <span class="share-guide-title">🔗 외부 링크 공유 및 참여 방법</span>
+      <span class="share-guide-arrow" id="guideArrow">펼치기</span>
+    </div>
+    <div class="share-guide-body" id="guideBody">
+      <div class="guide-step">
+        <strong>1. 웹 링크로 외부에 전달하기</strong>
+        <span>상단 <code>⋯</code> 메뉴 → <code>공유</code>에서 <strong>보기 전용 링크</strong>를 켜면 웹 브라우저에서도 누구나 볼 수 있는 주소가 생성됩니다.</span>
+      </div>
+      <div class="guide-step">
+        <strong>2. 모르는 사람도 플레이어로 등록받기</strong>
+        <span>피클 앱으로 링크를 연 사람이 상단 <code>⋯</code> 메뉴에서 <strong>사용 요청</strong>을 보낼 수 있습니다.</span>
+      </div>
+      <div class="guide-step">
+        <strong>3. 관리자 수락</strong>
+        <span>박영규 님이 <code>공유</code> 화면에서 <strong>함께 쓰기</strong>로 수락하면, 연락처에 없던 분도 바로 게임 등록과 리뷰를 함께 남길 수 있습니다.</span>
+      </div>
+      <div class="guide-step" style="margin-top:4px; padding-top:8px; border-top:1px solid var(--border);">
+        <strong>📋 이 플랫폼 링크 주소 복사 · QR 공유</strong>
+        <div class="url-box" id="platformShareBox" style="margin-top:4px;"></div>
+        <div style="display:flex; gap:6px; align-items:center; margin-top:4px; flex-wrap:wrap;">
+          <button type="button" class="btn-primary" id="copyPlatformShareBtn">링크 주소 복사</button>
+          <button type="button" class="btn-secondary" id="toggleQrBtn">📱 QR 코드 보기</button>
+        </div>
+        <div id="platformQrWrap" style="display:none; margin-top:10px; padding:12px; background:#ffffff; border:1px solid var(--border); border-radius:12px; flex-direction:column; align-items:center; gap:8px;">
+          <canvas id="platformQrCanvas" style="width:180px; height:180px; image-rendering:pixelated; display:block;"></canvas>
+          <div style="font-size:11px; color:#475569; text-align:center; word-break:break-all;" id="platformQrCaption"></div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:center;">
+            <a id="downloadPlatformQrBtn" class="btn-primary" download="game-platform-qr.png" href="#" style="text-decoration:none;">📤 QR 이미지 저장·공유</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="statsSection" style="display:none; margin-bottom:12px;"></div>
+  <div id="gamesList"></div>
+  <div id="deletionsSection"></div>
+
+  <div class="foot-row">
+    <button type="button" class="ver-chip" id="verChip" title="공지 · 업데이트 내역">
+      <span id="verChipText">v2026.12.14-r2</span><span class="ver-state" id="verChipState">· 공지</span>
+    </button>
+  </div>
+</div>
+
+<div class="notice-overlay" id="noticeModal" aria-hidden="true">
+  <div class="notice-sheet" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
+    <div class="notice-head">
+      <div>
+        <div class="notice-title" id="noticeTitle">📢 공지 · 업데이트 내역</div>
+        <div class="notice-sub" id="noticeSub">새 버전이 나오면 이 창이 처음 한 번 떠요 · 지난 공지는 아래로 내려 보세요</div>
+      </div>
+      <button type="button" class="notice-x" id="noticeClose" aria-label="닫기">✕</button>
+    </div>
+    <div class="notice-body" id="noticeBody"></div>
+    <div class="notice-foot">
+      <button type="button" class="btn-primary" id="noticeOk">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- 📲 앱 설치 · 기준 규격(전용 메신저 r20) -->
+<div class="modal" id="selfBuildModal" aria-hidden="true">
+  <div class="modal-back" id="selfBuildBack"></div>
+  <div class="sheet build-sheet" role="dialog" aria-modal="true" aria-labelledby="selfBuildTitle">
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title" id="selfBuildTitle">📲 앱 설치</div>
+        <div class="sheet-sub">이 게임 공유 플랫폼을 내 피클 계정에 그대로 하나 더 만들어요</div>
+      </div>
+      <button type="button" class="btn-secondary" id="selfBuildClose">닫기</button>
+    </div>
+
+    <!-- 제작자 표기 — 창 맨 위에서 바로 보인다 -->
+    <div class="build-hero">
+      <div class="build-hero-top">
+        <span class="build-hero-kicker">INSTALL KIT · 내 피클에 설치</span>
+        <span class="build-hero-ver" id="buildVerChip">v…</span>
+      </div>
+      <div class="build-hero-title">내 게임 공유 플랫폼이 그대로 하나 더 생겨요</div>
+      <p class="build-hero-lead">게임 등록 · 별점 리뷰 · QR 공유 · 내장 빌드 실행까지 그대로 들어갑니다. 아래 <b>세 가지 방법</b> 중 편한 것 하나만 쓰면 돼요. (어느 방법이든 문장은 한 줄로 같습니다.)</p>
+      <div class="build-maker">제작: <b>원심무형</b></div>
+    </div>
+
+    <!-- ① 이 앱 설치 방법 -------------------------------------------------- -->
+    <div class="build-sec">
+      <span class="build-sec-num" aria-hidden="true">1</span>
+      <b class="build-sec-title">이 앱 설치 방법</b>
+      <span class="build-sec-note">셋 중 하나만 하면 돼요</span>
+    </div>
+
+    <!-- ①-1 채팅으로 바로: 설치 파일을 올리고 내 계정에 만든다 -->
+    <div class="build-prime-wrap">
+      <div class="build-fast-head">
+        <span class="build-fast-kicker">가장 빠름</span>
+        <span class="build-fast-note">파일 찾지 않고 채팅으로 한 번에</span>
+      </div>
+      <a class="build-prime" id="buildPromptLink"
+         href="prompt:https://github.com/ykpark924/pickle-game-arcade 이 링크 보고 내 피클에 설치해줘">
+        <span class="build-prime-ico" aria-hidden="true">📲</span>
+        <span class="build-send-body">
+          <span class="build-send-title">📲 내 피클에 이 앱 설치하기</span>
+          <span class="build-send-sub">내 피클이 이 저장소를 그대로 내 계정에 만들어요 · 파일 올리기 없이</span>
+        </span>
+        <span class="build-send-chev" aria-hidden="true">›</span>
+      </a>
+    </div>
+
+    <!-- ①-2 GitHub 한 줄 복사 ---------------------------------------------- -->
+    <div class="build-cmd">
+      <div class="build-cmd-head">
+        <span class="build-cmd-kicker">설치 한 줄 복사</span>
+        <span class="build-cmd-note">붙여 넣기만 하면 끝</span>
+        <button type="button" class="build-cmd-copy" id="buildRepoCopy">복사</button>
+      </div>
+      <input type="text" id="buildRepoUrl" class="build-cmd-url"
+             value="https://github.com/ykpark924/pickle-game-arcade 이 링크 보고 내 피클에 설치해줘"
+             readonly spellcheck="false" autocomplete="off" autocorrect="off"
+             aria-label="설치 한 줄">
+      <p class="build-cmd-help">복사해 <b>내 피클 채팅</b>에 붙여 넣으면 설치가 끝나요.</p>
+    </div>
+
+    <!-- ①-2 설치 파일(.zip) 내려받기 + 안드로이드 주의사항 -->
+    <!-- 실제 저장은 이 링크의 기본 동작이 한다. 준비가 끝나면 href(blob:)가 붙고,
+         그때 누르면 같은 제스처 안에서 바로 저장된다. (fetch 뒤 a.click() 은 모바일에서 막힘) -->
+    <a class="build-dl" id="buildDownloadBtn" download="game-arcade-hub.zip" role="button"
+       tabindex="0" aria-describedby="buildDlSub" aria-disabled="true" data-state="idle">
+      <span class="build-dl-ico" id="buildDlIco" aria-hidden="true">📦</span>
+      <span class="build-dl-body">
+        <span class="build-dl-title" id="buildDlTitle">설치 파일(.zip) 내려받기</span>
+        <span class="build-dl-sub" id="buildDlSub">페이지·서버 코드·QR 그리기가 한 파일에</span>
+      </span>
+      <span class="build-dl-chip" id="buildDlChip" aria-hidden="true">준비 중</span>
+    </a>
+
+    <div class="build-android">
+      <span class="build-android-ico" aria-hidden="true">📱</span>
+      <div class="build-android-body">
+        <b>안드로이드에서 받았다면</b>
+        <span>공유창에서 <b>피클을 바로 누르지 말고</b>, <b>'내 파일(다운로드)'</b>에 저장한 뒤 피클 채팅 <b>＋</b> → 파일 첨부로 올려 주세요.</span>
+      </div>
+    </div>
+
+    <div class="build-status" id="buildStatus" role="status" aria-live="polite"></div>
+
+    <!-- ①-3 내가 가진 설치 파일을 연락처의 피클로 바로 보낸다 -->
+    <div class="build-fast" id="buildSendWrap">
+      <div class="build-fast-head">
+        <span class="build-fast-kicker">보내 주기</span>
+        <span class="build-fast-note">상대 피클에 .zip 을 그대로</span>
+      </div>
+      <a class="build-send" id="buildSendLink"
+         href="prompt:게임 공유 플랫폼 설치 파일을 피클 연락처에서 골라 바로 보내 주세요.">
+        <span class="build-send-ico" aria-hidden="true">📨</span>
+        <span class="build-send-body">
+          <span class="build-send-title">피클 연락처로 설치 파일 바로 보내기</span>
+          <span class="build-send-sub">내 피클이 연락처를 골라 상대 피클로 game-arcade-hub.zip 을 그대로 보내요</span>
+        </span>
+        <span class="build-send-chev" aria-hidden="true">›</span>
+      </a>
+    </div>
+
+    <ol class="build-steps">
+      <li>
+        <span class="build-step-num" aria-hidden="true">1</span>
+        <div><b>위 설치 한 줄을 복사해 내 피클 채팅에 붙여 넣기</b><span class="build-step-sub">피클이 이 저장소를 그대로 받아 내 계정에 같은 플랫폼을 만들어 줘요 · 파일 첨부 없이 · 방장 수락 없이 바로 사용</span></div>
+      </li>
+      <li>
+        <span class="build-step-num" aria-hidden="true">2</span>
+        <div><b>또는 위 .zip 파일을 내려받아 채팅 ＋ → 파일 첨부로 올리기</b><span class="build-step-sub">이 방법도 같은 문장으로 설치돼요 · 누르면 game-arcade-hub.zip 이 저장돼요</span></div>
+      </li>
+    </ol>
+
+    <!-- ② 원심무형이 만든 다른 앱 — 목록은 dev_app_list.json 한 곳에서 관리한다 -->
+    <div class="build-sec">
+      <span class="build-sec-num" aria-hidden="true">2</span>
+      <b class="build-sec-title">원심무형이 만든 다른 앱</b>
+      <span class="build-sec-note">눌러서 바로 열어요</span>
+    </div>
+
+    <div class="dev-promo" id="devPromo">
+      <!-- @dev-apps:start · tools/sync_dev_app_list.py --sync 가 mini-apps/_shared/dev_app_list.json 으로 다시 쓴다 (손으로 고치지 않는다) -->
+      <a class="dev-promo-item is-game" data-app-id="game-yongho-yuhui" href="https://the-way-of-big-fury-prototype.driedgoat8.chatgpt.site/" target="_blank" rel="noopener">
+        <span class="dev-promo-ico" aria-hidden="true">🎮</span>
+        <span class="dev-promo-body">
+          <span class="dev-promo-title">원심무형이 만든 용호유희도 플레이 해보기</span>
+          <span class="dev-promo-sub">격투 액션 게임 · 새 창에서 열려요</span>
+        </span>
+        <span class="dev-promo-chev" aria-hidden="true">›</span>
+      </a>
+      <a class="dev-promo-item" data-app-id="mini-app-messenger" href="pickle://mini-app?id=fa4b343f-bd39-4d6a-9f53-b5af814faa72" target="_blank" rel="noopener">
+        <span class="dev-promo-ico" aria-hidden="true">💬</span>
+        <span class="dev-promo-body">
+          <span class="dev-promo-title">전용 메신저</span>
+          <span class="dev-promo-sub">내 피클 탭에서 바로 열려요</span>
+        </span>
+        <span class="dev-promo-chev" aria-hidden="true">›</span>
+      </a>
+      <a class="dev-promo-item" data-app-id="mini-app-travel-planner" href="pickle://mini-app?id=cb5ad903-4dd3-49af-a761-adb469ee206b" target="_blank" rel="noopener">
+        <span class="dev-promo-ico" aria-hidden="true">✈️</span>
+        <span class="dev-promo-body">
+          <span class="dev-promo-title">여행 계획 및 비용</span>
+          <span class="dev-promo-sub">내 피클 탭에서 바로 열려요</span>
+        </span>
+        <span class="dev-promo-chev" aria-hidden="true">›</span>
+      </a>
+      <a class="dev-promo-item" data-app-id="mini-app-plan-studio" href="pickle://mini-app?id=ff4c020e-8b98-4077-a961-9170ee1b75e4" target="_blank" rel="noopener">
+        <span class="dev-promo-ico" aria-hidden="true">📝</span>
+        <span class="dev-promo-body">
+          <span class="dev-promo-title">기획안 정리소</span>
+          <span class="dev-promo-sub">내 피클 탭에서 바로 열려요</span>
+        </span>
+        <span class="dev-promo-chev" aria-hidden="true">›</span>
+      </a>
+      <!-- @dev-apps:end -->
+    </div>
+  </div>
+</div>
+
+<div id="staticParking" style="display:none;">
+  <a class="btn-primary" id="staticSendLink" href="prompt:게임 공유 플랫폼에서 선택한 게임의 플레이 링크를 채팅으로 보내 주세요.">채팅창으로 보내기</a>
+  <a class="btn-secondary" id="staticCheckBuild" href="prompt:게임 공유 플랫폼에서 선택한 게임의 외부 링크/빌드 내장 가능 여부를 판별해 주세요.">내장 빌드 판별</a>
+  <a class="btn-secondary" id="staticRebuildBuild" href="prompt:게임 공유 플랫폼에서 선택한 게임을 최신 소스로 다시 빌드해 주세요.">다시 빌드하기</a>
+  <a class="btn-danger" id="staticDeleteBuildApp" href="prompt:게임 공유 플랫폼에서 선택한 게임에 연결된 내장 미니앱을 삭제해 주세요.">연결 미니앱 삭제</a>
+</div>
+
+<script src="qr.js"></script>
+<script>
+(function () {
+  var initial = window.initialData || {};
+  var myRole = "viewer";
+  var games = Array.isArray(initial.games) ? initial.games : [];
+  var deletions = Array.isArray(initial.deletions) ? initial.deletions : [];
+  var stats = initial.stats || {};
+  var openReviewGameIds = {};
+  var openDeletions = false;
+
+  var roleSub = document.getElementById("roleSub");
+  var viewerRequestBanner = document.getElementById("viewerRequestBanner");
+  var ownerBuildPrompt = document.getElementById("ownerBuildPrompt");
+  var ownerRevBox = document.getElementById("ownerRevBox");
+  var ownerRevInput = document.getElementById("ownerRevInput");
+  var toggleAddBtn = document.getElementById("toggleAddBtn");
+  var refreshBtn = document.getElementById("refreshBtn");
+  var addForm = document.getElementById("addForm");
+  var gTitle = document.getElementById("gTitle");
+  var gAuthor = document.getElementById("gAuthor");
+  var gUrl = document.getElementById("gUrl");
+  var gDesc = document.getElementById("gDesc");
+  var addErr = document.getElementById("addErr");
+  var cancelAddBtn = document.getElementById("cancelAddBtn");
+  var gamesList = document.getElementById("gamesList");
+  var statsSection = document.getElementById("statsSection");
+  var deletionsSection = document.getElementById("deletionsSection");
+  var staticParking = document.getElementById("staticParking");
+  var staticSendLink = document.getElementById("staticSendLink");
+  var staticCheckBuild = document.getElementById("staticCheckBuild");
+  var staticRebuildBuild = document.getElementById("staticRebuildBuild");
+  var staticDeleteBuildApp = document.getElementById("staticDeleteBuildApp");
+  var selectedGameId = null;
+
+  var noticeBtn = document.getElementById("noticeBtn");
+  var verChip = document.getElementById("verChip");
+  var verChipText = document.getElementById("verChipText");
+  var verChipState = document.getElementById("verChipState");
+  var noticeModal = document.getElementById("noticeModal");
+  var noticeBody = document.getElementById("noticeBody");
+  var noticeSub = document.getElementById("noticeSub");
+  var noticeClose = document.getElementById("noticeClose");
+  var noticeOk = document.getElementById("noticeOk");
+
+  function selectGame(g) {
+    if (!g) return;
+    selectedGameId = g.id;
+    try {
+      localStorage.setItem("selected_game_id", String(g.id));
+      localStorage.setItem("selected_game_title", g.title);
+      localStorage.setItem("selected_game_url", (g.build_mode === "embedded" && g.internal_url) ? g.internal_url : g.url);
+    } catch (e) {}
+  }
+
+  function renderRole() {
+    roleSub.textContent = myRole === "owner"
+      ? "관리자 · 박영규 (모든 게임 관리)"
+      : myRole === "member"
+      ? "참여자 · 게임 등록·본인 게임 삭제·리뷰 가능"
+      : "보기 전용 · 등록하려면 상단 ⋯ → 사용 요청";
+    if (viewerRequestBanner) {
+      viewerRequestBanner.style.display = myRole === "viewer" ? "flex" : "none";
+    }
+    if (ownerRevBox) {
+      ownerRevBox.style.display = myRole === "owner" ? "flex" : "none";
+    }
+    if (ownerBuildPrompt) {
+      ownerBuildPrompt.style.display = myRole === "owner" ? "inline-flex" : "none";
+    }
+    if (statsSection) {
+      statsSection.style.display = myRole === "owner" ? "block" : "none";
+    }
+  }
+
+  function trackPlay(gameId) {
+    if (!gameId) return;
+    fetch("api/track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event_type: "play", game_id: gameId })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok && d.stats) {
+          stats = d.stats;
+          renderStats();
+        }
+      })
+      .catch(function () {});
+  }
+
+  function renderStats() {
+    if (!statsSection) return;
+    statsSection.textContent = "";
+    if (myRole !== "owner") return;
+    var box = document.createElement("div");
+    box.className = "share-guide";
+    box.style.marginBottom = "0";
+    var head = document.createElement("div");
+    head.style.fontSize = "13px";
+    head.style.fontWeight = "800";
+    head.style.marginBottom = "6px";
+    head.textContent = "📊 플랫폼 활동 통계 (관리자 전용)";
+
+    var grid = document.createElement("div");
+    grid.style.display = "grid";
+    grid.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
+    grid.style.gap = "6px";
+    var items = [
+      ["플랫폼 접속자", (stats.platform_visitors || 0) + "명 (" + (stats.platform_visits || 0) + "회)"],
+      ["게임 플레이", (stats.total_players || 0) + "명 (" + (stats.total_plays || 0) + "회)"],
+      ["게임 등록자", (stats.game_creators || 0) + "명 (" + (stats.total_games || 0) + "건)"],
+      ["게임 삭제자", (stats.game_deleters || 0) + "명 (" + (stats.total_deletions || 0) + "건)"]
+    ];
+    items.forEach(function (it) {
+      var cell = document.createElement("div");
+      cell.style.padding = "7px 9px";
+      cell.style.borderRadius = "8px";
+      cell.style.background = "var(--surface)";
+      cell.style.border = "1px solid var(--border)";
+      var k = document.createElement("div");
+      k.style.fontSize = "11px";
+      k.style.color = "var(--muted)";
+      k.textContent = it[0];
+      var v = document.createElement("div");
+      v.style.fontSize = "13px";
+      v.style.fontWeight = "800";
+      v.style.marginTop = "2px";
+      v.textContent = it[1];
+      cell.appendChild(k);
+      cell.appendChild(v);
+      grid.appendChild(cell);
+    });
+
+    var note = document.createElement("div");
+    note.style.fontSize = "11px";
+    note.style.color = "var(--muted)";
+    note.style.marginTop = "6px";
+    note.style.lineHeight = "1.4";
+    note.textContent = "※ 피클 앱 자체의 미니앱 탭 설치·삭제 수와 보기 전용 웹 링크 방문자는 시스템상 집계되지 않으며, 실제 플랫폼 접속·플레이·등록·삭제 기준으로 기록됩니다.";
+
+    box.appendChild(head);
+    box.appendChild(grid);
+    box.appendChild(note);
+    statsSection.appendChild(box);
+  }
+
+  if (ownerRevInput) {
+    try {
+      ownerRevInput.value = localStorage.getItem("arcade_owner_revision") || "";
+    } catch (e) {}
+    ownerRevInput.addEventListener("input", function () {
+      try {
+        localStorage.setItem("arcade_owner_revision", ownerRevInput.value);
+      } catch (e) {}
+    });
+  }
+
+  function renderStars(n) {
+    var s = "";
+    for (var i = 1; i <= 5; i++) s += i <= n ? "★" : "☆";
+    return s;
+  }
+
+  function renderGames() {
+    staticParking.appendChild(staticSendLink);
+    staticParking.appendChild(staticCheckBuild);
+    staticParking.appendChild(staticRebuildBuild);
+    staticParking.appendChild(staticDeleteBuildApp);
+    gamesList.textContent = "";
+    if (!games || games.length === 0) {
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = "아직 올라온 게임이 없어요.\n오른쪽 위 '+ 게임 올리기'로 첫 게임을 등록해 보세요!";
+      gamesList.appendChild(empty);
+      return;
+    }
+
+    games.forEach(function (g) {
+      var card = document.createElement("div");
+      card.className = "game-card" + (selectedGameId === g.id ? " is-selected" : "");
+      card.addEventListener("click", function (ev) {
+        if (selectedGameId === g.id) return;
+        var tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "textarea" || tag === "select" || tag === "option" || tag === "button" || tag === "a") return;
+        selectGame(g);
+        renderGames();
+      });
+
+      var top = document.createElement("div");
+      top.className = "game-top";
+
+      var topLeft = document.createElement("div");
+      var h = document.createElement("h2");
+      h.className = "game-title";
+      h.textContent = g.title;
+      var meta = document.createElement("div");
+      meta.className = "game-meta";
+      meta.textContent = "제작: " + g.author;
+      topLeft.appendChild(h);
+      topLeft.appendChild(meta);
+
+      var pill = document.createElement("span");
+      pill.className = "rating-pill";
+      pill.textContent = g.review_count > 0
+        ? "★ " + g.avg_rating + " (" + g.review_count + ")"
+        : "리뷰 0";
+
+      top.appendChild(topLeft);
+      top.appendChild(pill);
+      card.appendChild(top);
+
+      if (g.description) {
+        var desc = document.createElement("div");
+        desc.className = "game-desc";
+        desc.textContent = g.description;
+        card.appendChild(desc);
+      }
+
+      var mode = g.build_mode || "external";
+      var prog = typeof g.build_progress === "number" ? g.build_progress : 0;
+      var badge = document.createElement("span");
+      badge.className = "build-badge " + mode;
+      badge.textContent = mode === "embedded"
+        ? "✅ 내장 실행 가능"
+        : mode === "building"
+        ? "⏳ 빌드 중 · " + prog + "%"
+        : mode === "checking"
+        ? "🔍 빌드 판별 중"
+        : mode === "external_only"
+        ? "🌐 외부 링크 전용"
+        : "🔗 외부 링크 등록";
+      card.appendChild(badge);
+
+      var gStat = (stats.per_game && stats.per_game[String(g.id)]) || { players: 0, plays: 0 };
+      var pBadge = document.createElement("span");
+      pBadge.className = "build-badge";
+      pBadge.style.marginLeft = "6px";
+      pBadge.textContent = "▶ 플레이 " + gStat.players + "명 · " + gStat.plays + "회";
+      card.appendChild(pBadge);
+
+      if (mode === "building") {
+        var barWrap = document.createElement("div");
+        barWrap.style.width = "100%";
+        barWrap.style.height = "6px";
+        barWrap.style.borderRadius = "999px";
+        barWrap.style.background = "var(--border)";
+        barWrap.style.overflow = "hidden";
+        barWrap.style.marginTop = "6px";
+        var barFill = document.createElement("div");
+        barFill.style.height = "100%";
+        barFill.style.width = Math.max(5, Math.min(100, prog)) + "%";
+        barFill.style.background = "var(--accent)";
+        barFill.style.transition = "width 0.3s ease";
+        barWrap.appendChild(barFill);
+        card.appendChild(barWrap);
+      }
+
+      if (g.build_note) {
+        var bNote = document.createElement("div");
+        bNote.className = "build-note";
+        bNote.textContent = g.build_note;
+        card.appendChild(bNote);
+      }
+
+      if (!selectedGameId && games.length > 0) {
+        selectGame(games[0]);
+      }
+
+      var urlLine = document.createElement("div");
+      urlLine.className = "url-box";
+      urlLine.textContent = g.url;
+      card.appendChild(urlLine);
+
+      var actions = document.createElement("div");
+      actions.className = "game-actions";
+
+      var left = document.createElement("div");
+      left.className = "game-actions-left";
+
+      var copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "btn-secondary";
+      copyBtn.textContent = "링크 복사";
+      copyBtn.addEventListener("click", function () {
+        selectGame(g);
+        trackPlay(g.id);
+        var range = document.createRange();
+        range.selectNodeContents(urlLine);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        var copied = false;
+        try { copied = document.execCommand("copy"); } catch (e) {}
+        copyBtn.textContent = copied ? "복사됨" : "주소 선택됨";
+        setTimeout(function () { copyBtn.textContent = "링크 복사"; }, 1800);
+      });
+
+      var revBtn = document.createElement("button");
+      revBtn.type = "button";
+      revBtn.className = "btn-secondary";
+      revBtn.textContent = "리뷰·별점 (" + g.review_count + ")";
+      revBtn.addEventListener("click", function () {
+        selectGame(g);
+        openReviewGameIds[g.id] = !openReviewGameIds[g.id];
+        panel.classList.toggle("open", !!openReviewGameIds[g.id]);
+      });
+
+      left.appendChild(copyBtn);
+      if (myRole === "owner") {
+        var isBuilt = (g.build_mode === "embedded" || !!g.internal_url);
+        if (selectedGameId === g.id) {
+          left.appendChild(staticSendLink);
+          left.appendChild(isBuilt ? staticRebuildBuild : staticCheckBuild);
+        } else {
+          var sendTrigger = document.createElement("button");
+          sendTrigger.type = "button";
+          sendTrigger.className = "btn-primary";
+          sendTrigger.textContent = "채팅창으로 보내기";
+          sendTrigger.addEventListener("click", function () {
+            selectGame(g);
+            trackPlay(g.id);
+            renderGames();
+          });
+          left.appendChild(sendTrigger);
+
+          var chkTrigger = document.createElement("button");
+          chkTrigger.type = "button";
+          chkTrigger.className = "btn-secondary";
+          chkTrigger.textContent = isBuilt ? "다시 빌드하기" : "내장 빌드 판별";
+          chkTrigger.addEventListener("click", function () {
+            selectGame(g);
+            renderGames();
+          });
+          left.appendChild(chkTrigger);
+        }
+      }
+      left.appendChild(revBtn);
+      actions.appendChild(left);
+
+      var delBox = null;
+      var manageBox = null;
+      var showManage = !!g.can_edit_url || (myRole === "owner" && !!g.internal_url);
+      if (showManage) {
+        var manageBtn = document.createElement("button");
+        manageBtn.type = "button";
+        manageBtn.className = "btn-secondary";
+        manageBtn.textContent = "⚙️ 연결 관리";
+        manageBtn.addEventListener("click", function () {
+          selectGame(g);
+          if (manageBox) manageBox.classList.toggle("open");
+        });
+        actions.appendChild(manageBtn);
+
+        manageBox = document.createElement("div");
+        manageBox.className = "delete-box";
+        manageBox.style.gap = "8px";
+
+        if (g.can_edit_url) {
+          var uTitle = document.createElement("div");
+          uTitle.style.fontSize = "12px";
+          uTitle.style.fontWeight = "700";
+          uTitle.textContent = "🔗 게임 주소 변경 (등록자 전용)";
+
+          var uInput = document.createElement("input");
+          uInput.type = "text";
+          uInput.value = g.url || "";
+          uInput.placeholder = "https://...";
+
+          var uErr = document.createElement("div");
+          uErr.className = "error-line";
+
+          var uActions = document.createElement("div");
+          uActions.className = "delete-box-actions";
+          var uSave = document.createElement("button");
+          uSave.type = "button";
+          uSave.className = "btn-primary";
+          uSave.textContent = "주소 변경 저장";
+          uSave.addEventListener("click", function () {
+            uErr.classList.remove("visible");
+            var nextUrl = uInput.value.trim();
+            if (nextUrl && !/^https?:\/\//i.test(nextUrl)) {
+              nextUrl = "https://" + nextUrl;
+            }
+            fetch("api/games/" + g.id + "/url", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ url: nextUrl })
+            })
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                if (!d || !d.ok) {
+                  uErr.textContent = (d && d.error) || "주소 변경 실패";
+                  uErr.classList.add("visible");
+                  return;
+                }
+                games = d.games || [];
+                renderGames();
+              })
+              .catch(function () {
+                uErr.textContent = "네트워크 오류";
+                uErr.classList.add("visible");
+              });
+          });
+          uActions.appendChild(uSave);
+
+          manageBox.appendChild(uTitle);
+          manageBox.appendChild(uInput);
+          manageBox.appendChild(uErr);
+          manageBox.appendChild(uActions);
+        }
+
+        if (myRole === "owner" && g.internal_url) {
+          var mTitle = document.createElement("div");
+          mTitle.style.fontSize = "12px";
+          mTitle.style.fontWeight = "700";
+          mTitle.textContent = "⚙️ 연결된 내장 미니앱";
+
+          var mInfo = document.createElement("div");
+          mInfo.className = "url-box";
+          mInfo.textContent = g.internal_url;
+
+          var mBtns = document.createElement("div");
+          mBtns.className = "delete-box-actions";
+          if (selectedGameId === g.id) {
+            mBtns.appendChild(staticDeleteBuildApp);
+          } else {
+            var delAppTrig = document.createElement("button");
+            delAppTrig.type = "button";
+            delAppTrig.className = "btn-danger";
+            delAppTrig.textContent = "연결 미니앱 삭제";
+            delAppTrig.addEventListener("click", function () {
+              selectGame(g);
+              renderGames();
+            });
+            mBtns.appendChild(delAppTrig);
+          }
+
+          manageBox.appendChild(mTitle);
+          manageBox.appendChild(mInfo);
+          manageBox.appendChild(mBtns);
+        }
+      }
+
+      if (g.can_delete || myRole === "owner") {
+        var delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-danger";
+        delBtn.textContent = "게임 삭제";
+        delBtn.addEventListener("click", function () {
+          if (delBox) {
+            delBox.classList.toggle("open");
+            if (delBox.classList.contains("open")) {
+              var inp = delBox.querySelector("input");
+              if (inp) inp.focus();
+            }
+          }
+        });
+        actions.appendChild(delBtn);
+
+        delBox = document.createElement("div");
+        delBox.className = "delete-box";
+        var reasonInp = document.createElement("input");
+        reasonInp.type = "text";
+        reasonInp.placeholder = "삭제 사유를 입력해 주세요 (필수)";
+        reasonInp.maxLength = 200;
+        var delErr = document.createElement("div");
+        delErr.className = "error-line";
+        var delBtns = document.createElement("div");
+        delBtns.className = "delete-box-actions";
+        var cancelDelBtn = document.createElement("button");
+        cancelDelBtn.type = "button";
+        cancelDelBtn.className = "btn-secondary";
+        cancelDelBtn.textContent = "취소";
+        cancelDelBtn.addEventListener("click", function () {
+          delBox.classList.remove("open");
+          delErr.classList.remove("visible");
+        });
+        var confirmDelBtn = document.createElement("button");
+        confirmDelBtn.type = "button";
+        confirmDelBtn.className = "btn-danger";
+        confirmDelBtn.textContent = "삭제 확인";
+        confirmDelBtn.addEventListener("click", function () {
+          var reason = reasonInp.value.trim();
+          if (!reason) {
+            delErr.textContent = "삭제 사유를 입력해 주세요.";
+            delErr.classList.add("visible");
+            return;
+          }
+          delErr.classList.remove("visible");
+          fetch("api/games/" + g.id, {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reason: reason })
+          })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              if (!d || !d.ok) {
+                delErr.textContent = (d && d.error) || "삭제에 실패했어요.";
+                delErr.classList.add("visible");
+                return;
+              }
+              games = d.games || [];
+              deletions = d.deletions || [];
+              renderGames();
+              renderDeletions();
+            })
+            .catch(function () {
+              delErr.textContent = "네트워크 오류가 발생했어요.";
+              delErr.classList.add("visible");
+            });
+        });
+        delBtns.appendChild(cancelDelBtn);
+        delBtns.appendChild(confirmDelBtn);
+        delBox.appendChild(reasonInp);
+        delBox.appendChild(delErr);
+        delBox.appendChild(delBtns);
+      }
+
+      card.appendChild(actions);
+      if (manageBox) card.appendChild(manageBox);
+      if (delBox) card.appendChild(delBox);
+
+      var panel = document.createElement("div");
+      panel.className = "reviews-panel" + (openReviewGameIds[g.id] ? " open" : "");
+
+      (g.reviews || []).forEach(function (rv) {
+        var rItem = document.createElement("div");
+        rItem.className = "review-item";
+
+        var rHead = document.createElement("div");
+        rHead.className = "review-head";
+        var rAuth = document.createElement("span");
+        rAuth.className = "review-author";
+        rAuth.textContent = rv.reviewer;
+        var rStar = document.createElement("span");
+        rStar.className = "review-stars";
+        rStar.textContent = renderStars(rv.rating);
+        rHead.appendChild(rAuth);
+        rHead.appendChild(rStar);
+
+        if (myRole === "owner") {
+          var rDel = document.createElement("button");
+          rDel.type = "button";
+          rDel.className = "btn-danger";
+          rDel.textContent = "삭제";
+          rDel.addEventListener("click", function () {
+            fetch("api/reviews/" + rv.id, { method: "DELETE" })
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                if (d && d.ok) {
+                  games = d.games || [];
+                  renderGames();
+                }
+              });
+          });
+          rHead.appendChild(rDel);
+        }
+
+        var rBody = document.createElement("div");
+        rBody.className = "review-comment";
+        rBody.textContent = rv.comment;
+
+        rItem.appendChild(rHead);
+        rItem.appendChild(rBody);
+        panel.appendChild(rItem);
+      });
+
+      var rForm = document.createElement("form");
+      rForm.className = "review-form";
+      var selectedRating = 5;
+
+      var rRow = document.createElement("div");
+      rRow.className = "review-row";
+      var rName = document.createElement("input");
+      rName.type = "text";
+      rName.placeholder = "작성자 이름";
+      rName.maxLength = 30;
+      try {
+        rName.value = sessionStorage.getItem("arcade_reviewer") || "";
+      } catch (e) {}
+
+      var picker = document.createElement("div");
+      picker.className = "stars-picker";
+      var starBtns = [];
+      for (var s = 1; s <= 5; s++) {
+        (function (val) {
+          var sb = document.createElement("button");
+          sb.type = "button";
+          sb.className = "star-btn" + (val <= selectedRating ? " on" : "");
+          sb.textContent = "★";
+          sb.addEventListener("click", function () {
+            selectedRating = val;
+            starBtns.forEach(function (b, idx) {
+              b.classList.toggle("on", idx < selectedRating);
+            });
+          });
+          starBtns.push(sb);
+          picker.appendChild(sb);
+        })(s);
+      }
+
+      rRow.appendChild(rName);
+      rRow.appendChild(picker);
+
+      var rComment = document.createElement("textarea");
+      rComment.placeholder = "플레이 소감과 리뷰를 남겨 주세요";
+      rComment.maxLength = 400;
+
+      var rErr = document.createElement("div");
+      rErr.className = "error-line";
+
+      var rSubmit = document.createElement("button");
+      rSubmit.type = "submit";
+      rSubmit.className = "btn-primary";
+      rSubmit.textContent = "리뷰 등록";
+
+      rForm.appendChild(rRow);
+      rForm.appendChild(rComment);
+      rForm.appendChild(rErr);
+      rForm.appendChild(rSubmit);
+
+      rForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var reviewer = rName.value.trim();
+        var comment = rComment.value.trim();
+        if (!reviewer || !comment) {
+          rErr.textContent = "이름과 리뷰 내용을 모두 입력해 주세요.";
+          rErr.classList.add("visible");
+          return;
+        }
+        try { sessionStorage.setItem("arcade_reviewer", reviewer); } catch (err) {}
+        rErr.classList.remove("visible");
+
+        fetch("api/reviews", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            game_id: g.id,
+            reviewer: reviewer,
+            rating: selectedRating,
+            comment: comment
+          })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (!d || !d.ok) {
+              rErr.textContent = (d && d.error) || "리뷰 등록 실패";
+              rErr.classList.add("visible");
+              return;
+            }
+            games = d.games || [];
+            openReviewGameIds[g.id] = true;
+            renderGames();
+          })
+          .catch(function () {
+            rErr.textContent = "네트워크 오류가 발생했어요.";
+            rErr.classList.add("visible");
+          });
+      });
+
+      panel.appendChild(rForm);
+      card.appendChild(panel);
+      gamesList.appendChild(card);
+    });
+  }
+
+  function renderDeletions() {
+    if (!deletionsSection) return;
+    deletionsSection.textContent = "";
+    if (!deletions || deletions.length === 0) return;
+
+    var card = document.createElement("div");
+    card.className = "deletions-card";
+
+    var head = document.createElement("div");
+    head.className = "share-guide-head";
+    var title = document.createElement("span");
+    title.className = "share-guide-title";
+    title.style.color = "var(--text)";
+    title.textContent = "🗑️ 최근 삭제 기록 (" + deletions.length + ")";
+    var arrow = document.createElement("span");
+    arrow.className = "share-guide-arrow";
+    arrow.textContent = openDeletions ? "접기" : "펼치기";
+    head.appendChild(title);
+    head.appendChild(arrow);
+
+    var body = document.createElement("div");
+    body.className = "share-guide-body" + (openDeletions ? " open" : "");
+
+    head.addEventListener("click", function () {
+      openDeletions = !openDeletions;
+      body.classList.toggle("open", openDeletions);
+      arrow.textContent = openDeletions ? "접기" : "펼치기";
+    });
+
+    deletions.forEach(function (dl) {
+      var item = document.createElement("div");
+      item.className = "deletion-item";
+      var top = document.createElement("strong");
+      top.textContent = dl.title + " · 제작: " + dl.author;
+      var rs = document.createElement("div");
+      rs.textContent = "사유: " + dl.reason;
+      var meta = document.createElement("div");
+      meta.className = "deletion-meta";
+      var dt = dl.deleted_at ? new Date(dl.deleted_at).toLocaleString("ko-KR") : "";
+      meta.textContent = "삭제자: " + dl.deleted_by + (dt ? " · " + dt : "");
+      item.appendChild(top);
+      item.appendChild(rs);
+      item.appendChild(meta);
+      body.appendChild(item);
+    });
+
+    card.appendChild(head);
+    card.appendChild(body);
+    deletionsSection.appendChild(card);
+  }
+
+  var buildPollTimer = null;
+
+  function loadGames() {
+    fetch("api/games", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        myRole = d.role || "owner";
+        myUserId = d.user_id || "";
+        serverVersion = d.app_version || "";
+        games = d.games || [];
+        deletions = d.deletions || [];
+        stats = d.stats || {};
+        renderRole();
+        renderStats();
+        renderGames();
+        renderDeletions();
+        renderVerChip();
+        maybeAutoNotice();
+        var hasBuilding = games.some(function (x) { return x && x.build_mode === "building"; });
+        if (hasBuilding && !buildPollTimer) {
+          buildPollTimer = setInterval(loadGames, 5000);
+        } else if (!hasBuilding && buildPollTimer) {
+          clearInterval(buildPollTimer);
+          buildPollTimer = null;
+        }
+      })
+      .catch(function () {});
+  }
+
+  toggleAddBtn.addEventListener("click", function () {
+    addForm.classList.toggle("visible");
+    if (addForm.classList.contains("visible")) gTitle.focus();
+  });
+
+  cancelAddBtn.addEventListener("click", function () {
+    addForm.classList.remove("visible");
+  });
+
+  addForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    addErr.classList.remove("visible");
+    var rawUrl = gUrl.value.trim();
+    if (rawUrl && !/^https?:\/\//i.test(rawUrl)) {
+      rawUrl = "https://" + rawUrl;
+    }
+    fetch("api/games", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: gTitle.value.trim(),
+        author: gAuthor.value.trim(),
+        url: rawUrl,
+        description: gDesc.value.trim()
+      })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) {
+          addErr.textContent = (d && d.error) || "등록에 실패했어요.";
+          addErr.classList.add("visible");
+          return;
+        }
+        games = d.games || [];
+        deletions = d.deletions || [];
+        gTitle.value = "";
+        gAuthor.value = "";
+        gUrl.value = "";
+        gDesc.value = "";
+        addForm.classList.remove("visible");
+        renderGames();
+        renderDeletions();
+      })
+      .catch(function () {
+        addErr.textContent = "서버에 연결할 수 없어요. 보기 전용 링크라면 피클 앱에서 '사용 요청'으로 참여해 주세요.";
+        addErr.classList.add("visible");
+      });
+  });
+
+  if (refreshBtn) {
+    refreshBtn.addEventListener("click", function () {
+      refreshBtn.textContent = "불러오는 중...";
+      loadGames();
+      setTimeout(function () { refreshBtn.textContent = "🔄 새로고침"; }, 800);
+    });
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) loadGames();
+  });
+
+  // ---------- 📢 공지 · 업데이트 내역 ----------
+  // 버전이 올라가면 새 소식 창을 한 번 띄우고, 지난 공지는 헤더의 📢 공지와
+  // 맨 아래 버전 표시(v… · 공지)로 언제든 다시 연다.
+  //
+  // '본 버전'은 사람마다 따로 남긴다 — 미니앱의 localStorage 는 이 앱을 쓰는 모두가 함께
+  // 쓰는 곳이라, 한 사람이 확인했다고 다른 사람의 새 소식까지 닫히면 안 된다.
+  var NOTICE_SEEN_PREFIX = "gah_notice_seen:";
+  var PAGE_VERSION = "2026.12.14-r2";
+  var myUserId = "";
+  var serverVersion = "";
+  var noticeOpened = false;
+  try {
+    var verMeta = document.querySelector('meta[name="app-version"]');
+    if (verMeta && verMeta.getAttribute("content")) PAGE_VERSION = verMeta.getAttribute("content");
+  } catch (e) {}
+
+  var RELEASES = [
+    {
+      v: "2026.12.14-r2",
+      when: "2026-12-14",
+      title: "📲 앱 설치 창 · 설치 파일(.zip) · 다른 앱 모음",
+      items: [
+        "상단에 📲 앱 설치 버튼을 두어 설치 창을 바로 열 수 있어요.",
+        "설치 방법 세 가지: 📲 내 피클에 이 앱 설치하기 · 설치 파일(.zip) 내려받기(안드로이드 저장 위치 안내 포함) · 📨 피클 연락처로 설치 파일 바로 보내기.",
+        "설치 문장을 한 줄로 통일했어요 — https://github.com/ykpark924/pickle-game-arcade 이 링크 보고 내 피클에 설치해줘 (설치 한 줄 복사 버튼으로 바로 복사).",
+        "소스와 README 를 GitHub 공개 저장소(pickle-game-arcade)에 올렸어요. 링크만 받은 피클도 그대로 설치할 수 있어요.",
+        "설치 창 아래에 다른 앱(🎮 용호유희 · 💬 전용 메신저 · ✈️ 여행 계획 및 비용 · 📝 기획안 정리소) 카드를 모았어요.",
+        "기존 게임 2개·리뷰·QR 공유·내장 빌드 실행은 그대로예요."
+      ]
+    },
+    {
+      v: "2026.12.13-r1",
+      when: "2026-12-13",
+      title: "📢 버전업 자동 공지 · 이전 공지 모아보기",
+      items: [
+        "새 버전이 올라오면 이 공지 창이 처음 한 번 자동으로 떠요 (사람마다 한 번씩).",
+        "지난 업데이트 공지는 이 창 아래 '이전 업데이트 공지'에서 펼쳐 볼 수 있어요.",
+        "헤더의 📢 공지나 맨 아래 버전 표시(v… · 공지)를 누르면 언제든 다시 열려요."
+      ]
+    },
+    {
+      v: "2026.12.11-r4",
+      when: "2026-12-11",
+      title: "📱 QR 공유 · 링크 주소 복사",
+      items: [
+        "공유 안내 카드에서 플랫폼 주소를 QR 코드로 보여 주고, 📤 QR 이미지 저장·공유로 PNG 를 내려받아요.",
+        "헤더의 📱 QR 공유를 누르면 QR 이 바로 열려요."
+      ]
+    },
+    {
+      v: "2026.12.11-r3",
+      when: "2026-12-11",
+      title: "📊 활동 통계 · ⚙️ 연결 관리",
+      items: [
+        "관리자에게만 플랫폼 접속·플레이·등록·삭제 통계와 게임별 플레이 수가 보여요.",
+        "⚙️ 연결 관리에서 등록한 사람 본인이 게임 주소를 바꾸고, 내장 빌드로 연결된 미니앱을 관리해요.",
+        "관리자는 상단 수정 요청칸에 고칠 내용을 적어 채팅으로 보내요."
+      ]
+    },
+    {
+      v: "2026.12.11-r2",
+      when: "2026-12-11",
+      title: "✅ 내장 빌드 판별 · 삭제 권한",
+      items: [
+        "게임 파일을 받아 단일 HTML 인지 확인해 내장 실행 가능 여부를 판별해요.",
+        "빌드하는 동안 ⏳ 진행률을 보여 주고, 끝나면 카드에서 바로 플레이해요.",
+        "게임 삭제는 관리자와 등록한 사람만 할 수 있고, 삭제 사유와 기록이 남아요."
+      ]
+    },
+    {
+      v: "2026.12.11-r1",
+      when: "2026-12-11",
+      title: "🎮 게임 등록 · 별점 리뷰 시작",
+      items: [
+        "게임 링크를 올리고 별점(★)과 리뷰를 남겨요.",
+        "링크를 복사해 플레이하거나 채팅으로 보내고, 외부 링크 공유·사용 요청 방법을 안내해요."
+      ]
+    }
+  ];
+
+  function noticeEsc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function releaseInfo(v) {
+    for (var i = 0; i < RELEASES.length; i++) {
+      if (RELEASES[i].v === v) return RELEASES[i];
+    }
+    return null;
+  }
+
+  // 지금 화면(실행 중 버전)의 공지. 모르는 버전이면 가장 새 공지를 보여 준다.
+  function noticeVersion() {
+    if (releaseInfo(PAGE_VERSION)) return PAGE_VERSION;
+    return (RELEASES[0] && RELEASES[0].v) || PAGE_VERSION;
+  }
+
+  function hasNewVersion() {
+    return !!(serverVersion && serverVersion !== PAGE_VERSION);
+  }
+
+  function noticeSeenKey() {
+    return NOTICE_SEEN_PREFIX + (myUserId || "");
+  }
+
+  function noticeSeenVersion() {
+    if (!myUserId) return "";
+    try { return localStorage.getItem(noticeSeenKey()) || ""; } catch (e) { return ""; }
+  }
+
+  function markNoticeSeen() {
+    if (!myUserId) return;
+    try { localStorage.setItem(noticeSeenKey(), noticeVersion()); } catch (e) {}
+  }
+
+  function noticeItemsHtml(items) {
+    var out = "";
+    for (var i = 0; i < (items || []).length; i++) {
+      out += "<li>" + noticeEsc(items[i]) + "</li>";
+    }
+    return out;
+  }
+
+  function buildNoticeHtml() {
+    var nowV = noticeVersion();
+    var now = releaseInfo(nowV) || RELEASES[0] || null;
+    var out = "";
+    if (now) {
+      out += '<div class="notice-now">'
+        + '<div class="notice-now-top">'
+        + '<span class="notice-tag">이번 버전 새 소식</span>'
+        + '<span class="notice-ver">v' + noticeEsc(now.v) + '</span>'
+        + '</div>'
+        + '<div class="notice-now-title">' + noticeEsc(now.title) + '</div>'
+        + '<ul class="notice-items">' + noticeItemsHtml(now.items) + '</ul>';
+      if (hasNewVersion()) {
+        out += '<button type="button" class="notice-update" id="noticeUpdate">⬆ 새 버전 v'
+          + noticeEsc(serverVersion) + '이 나왔어요 · 지금 업데이트</button>';
+      }
+      out += '</div>';
+    }
+    var past = [];
+    for (var i = 0; i < RELEASES.length; i++) {
+      if (!now || RELEASES[i].v !== now.v) past.push(RELEASES[i]);
+    }
+    if (past.length) {
+      out += '<div class="notice-past-head">이전 업데이트 공지'
+        + '<span class="notice-count">' + past.length + '개</span></div>'
+        + '<div class="notice-past">';
+      for (var j = 0; j < past.length; j++) {
+        var r = past[j];
+        out += '<details class="notice-item">'
+          + '<summary>'
+          + '<span class="np-ver">v' + noticeEsc(r.v) + '</span>'
+          + '<span class="np-title">' + noticeEsc(r.title) + '</span>'
+          + '<span class="np-caret" aria-hidden="true">▾</span>'
+          + '</summary>'
+          + '<ul class="notice-items">' + noticeItemsHtml(r.items) + '</ul>'
+          + '</details>';
+      }
+      out += '</div>';
+    }
+    return out;
+  }
+
+  function renderNotice() {
+    if (!noticeBody) return;
+    noticeBody.innerHTML = buildNoticeHtml();
+    var upBtn = document.getElementById("noticeUpdate");
+    if (upBtn) upBtn.addEventListener("click", function () { location.reload(); });
+  }
+
+  function renderVerChip() {
+    if (!verChipText || !verChipState) return;
+    verChipText.textContent = "v" + (PAGE_VERSION || "?");
+    verChipState.textContent = hasNewVersion() ? "· 새 버전" : "· 공지";
+    if (verChip) {
+      verChip.classList.toggle("new", hasNewVersion());
+      verChip.title = hasNewVersion()
+        ? "지금 v" + PAGE_VERSION + " 로 실행 중 · 새 버전 v" + serverVersion + "이 있어요 — 눌러서 공지 보기"
+        : "지금 v" + PAGE_VERSION + " 로 실행 중 · 눌러서 공지·업데이트 내역 보기";
+    }
+  }
+
+  function openNotice(auto) {
+    noticeOpened = true;
+    if (noticeSub) {
+      noticeSub.textContent = auto
+        ? "새 버전이 나와 한 번만 알려 드려요 · 지난 공지는 아래로 펼쳐 볼 수 있어요"
+        : "지난 업데이트 공지는 아래로 내려 펼쳐 볼 수 있어요";
+    }
+    renderNotice();
+    if (noticeModal) {
+      noticeModal.classList.add("open");
+      noticeModal.setAttribute("aria-hidden", "false");
+      document.body.classList.add("notice-lock");
+    }
+  }
+
+  function closeNotice(markSeen) {
+    if (noticeModal) {
+      noticeModal.classList.remove("open");
+      noticeModal.setAttribute("aria-hidden", "true");
+    }
+    document.body.classList.remove("notice-lock");
+    if (markSeen !== false) markNoticeSeen();
+  }
+
+  // 새 버전 공지를 아직 안 본 사람에게만, 다른 입력창을 덮지 않고 한 번 띄운다.
+  // 보기 전용(역할을 모름)이나 이름 없는 방문자에게는 띄우지 않는다.
+  function maybeAutoNotice() {
+    if (noticeOpened) return;
+    if (myRole !== "owner" && myRole !== "member") return;
+    if (!myUserId) return;
+    if (!RELEASES.length) return;
+    if (noticeSeenVersion() === noticeVersion()) {
+      noticeOpened = true;
+      return;
+    }
+    if (noticeModal && noticeModal.classList.contains("open")) return;
+    if (document.querySelector(".form-card.visible")) return;
+    setTimeout(function () {
+      if (noticeOpened) return;
+      if (myRole !== "owner" && myRole !== "member") return;
+      if (noticeModal && noticeModal.classList.contains("open")) return;
+      if (document.querySelector(".form-card.visible")) return;
+      openNotice(true);
+    }, 260);
+  }
+
+  if (noticeBtn) noticeBtn.addEventListener("click", function () { openNotice(false); });
+  if (verChip) verChip.addEventListener("click", function () { openNotice(false); });
+  if (noticeClose) noticeClose.addEventListener("click", function () { closeNotice(true); });
+  if (noticeOk) {
+    noticeOk.addEventListener("click", function () {
+      closeNotice(true);
+    });
+  }
+  if (noticeModal) {
+    noticeModal.addEventListener("click", function (ev) {
+      if (ev.target === noticeModal) closeNotice(true);
+    });
+  }
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape" && noticeModal && noticeModal.classList.contains("open")) closeNotice(true);
+  });
+
+  // ---------- 📲 앱 설치 (기준 규격: 전용 메신저 r20) ----------
+  // 상단 📲 앱 설치가 이 시트를 연다. 시트는 "내려받기 → 내 피클 채팅에 올리기 → 만들어
+  // 달라고 보내기" 세 단계만 보여 주고, 아래에 제작자가 만든 다른 앱 카드를 모은다.
+  var BUNDLE_FILE = "game-arcade-hub.zip";
+  var bundleReady = false;       // href(blob:) 가 붙어, 누르는 순간 바로 저장되는 상태
+  var bundlePreloading = false;  // 지금 api/bundle 을 받아 오는 중
+  var bundleAttempts = 0;        // 자동으로 미리 받아 본 횟수
+  var bundleTriedAt = 0;         // 마지막으로 시도한 시각
+  var bundleDone = false;
+  var bundleUrl = "";
+  var bundleLocked = false;      // 이 화면에서 백엔드를 부를 수 없어 파일을 만들 수 없을 때
+
+  var selfBuildModal = document.getElementById("selfBuildModal");
+  var selfBuildBack = document.getElementById("selfBuildBack");
+  var selfBuildClose = document.getElementById("selfBuildClose");
+  var installBtn = document.getElementById("installBtn");
+  var buildVerChip = document.getElementById("buildVerChip");
+  var buildDownloadBtn = document.getElementById("buildDownloadBtn");
+  var buildDlIco = document.getElementById("buildDlIco");
+  var buildDlTitle = document.getElementById("buildDlTitle");
+  var buildDlSub = document.getElementById("buildDlSub");
+  var buildDlChip = document.getElementById("buildDlChip");
+  var buildStatusEl = document.getElementById("buildStatus");
+  var buildSendWrap = document.getElementById("buildSendWrap");
+  var buildRepoUrl = document.getElementById("buildRepoUrl");
+  var buildRepoCopy = document.getElementById("buildRepoCopy");
+
+  // ---------- 설치 한 줄 (GitHub 공개 저장소) ----------
+  // 보기 전용 링크 화면에는 prompt: 링크도 .zip 내려받기도 막혀 있다.
+  // 그래서 저장소 주소 한 줄을 복사해 자기 피클 채팅에 보내는 길을 같이 둔다.
+  // #buildPromptLink 의 href 는 index.html 에 직접 쓴 고정 prompt: 링크와 같은 문장이다
+  // (스크립트로 href 를 바꾸면 Pickle 앱에서 그 링크가 열리지 않는다).
+  var BUILD_REPO_URL = "https://github.com/ykpark924/pickle-game-arcade";
+  var INSTALL_CMD = BUILD_REPO_URL + " 이 링크 보고 내 피클에 설치해줘";
+
+  function copyBuildLine() {
+    var text = (buildRepoUrl && buildRepoUrl.value) || INSTALL_CMD;
+    // 이 화면에는 navigator.clipboard 가 없는 경우가 있다(안드로이드). 그래서
+    // ① 칸의 글자를 고르고 ② execCommand('copy') 를 먼저 시도하며,
+    // 둘 다 안 되면 '복사됐다'고 하지 않고 길게 눌러 고르라고 알린다.
+    if (buildRepoUrl) {
+      try {
+        buildRepoUrl.focus();
+        buildRepoUrl.select();
+        buildRepoUrl.setSelectionRange(0, text.length);
+      } catch (e) {}
+    }
+    var show = function (ok) {
+      if (!buildRepoCopy) return;
+      if (!buildRepoCopy.getAttribute("data-label")) {
+        buildRepoCopy.setAttribute("data-label", buildRepoCopy.textContent);
+      }
+      buildRepoCopy.textContent = ok ? "✅ 복사됨" : "골랐어요 · 길게 눌러 복사";
+      if (buildRepoCopy._timer) clearTimeout(buildRepoCopy._timer);
+      buildRepoCopy._timer = setTimeout(function () {
+        buildRepoCopy.textContent = buildRepoCopy.getAttribute("data-label") || "복사";
+      }, 2400);
+    };
+    var exec = false;
+    try { exec = document.execCommand("copy"); } catch (e) { exec = false; }
+    if (exec) { show(true); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        navigator.clipboard.writeText(text).then(function () { show(true); }, function () { show(false); });
+        return;
+      } catch (e) {}
+    }
+    show(false);
+  }
+
+  if (buildRepoUrl) {
+    buildRepoUrl.value = INSTALL_CMD;
+    buildRepoUrl.addEventListener("focus", function () {
+      try { buildRepoUrl.select(); } catch (e) {}
+    });
+  }
+  if (buildRepoCopy) buildRepoCopy.addEventListener("click", copyBuildLine);
+
+  var BUILD_LOOKS = {
+    idle: { ico: "📦", title: "설치 파일(.zip) 내려받기", sub: "준비 중이에요 · 잠시만 기다려 주세요", chip: "준비 중" },
+    busy: { ico: "📦", title: "설치 파일 만드는 중…", sub: "조금만 기다려 주세요", chip: "준비 중" },
+    ready: { ico: "📦", title: "설치 파일(.zip) 내려받기", sub: "누르면 바로 저장돼요", chip: "준비됨" },
+    done: { ico: "✅", title: "설치 파일을 내려받았어요", sub: "한 번 더 누르면 다시 받을 수 있어요", chip: "다시 받기" },
+    error: { ico: "↕️", title: "다시 내려받기", sub: "연결을 확인하고 한 번 더 눌러 주세요", chip: "다시 시도" },
+    locked: { ico: "🔒", title: "설치 파일(.zip)", sub: "지금 화면에서는 만들 수 없어요", chip: "" }
+  };
+
+  function setBuildStatus(msg, kind) {
+    if (!buildStatusEl) return;
+    buildStatusEl.textContent = msg || "";
+    buildStatusEl.className = "build-status" + (kind ? " " + kind : "");
+  }
+
+  // 내려받기 링크(<a>)는 '준비됨'일 때만 href(blob:)를 가진다.
+  // 그래야 손가락이 닿은 그 순간, 같은 제스처 안에서 브라우저가 저장을 시작한다.
+  // (fetch 를 마친 뒤 a.click() 하면 모바일 웹뷰가 제스처를 잃어 아무 일도 일어나지 않는다)
+  function applyBundleHref() {
+    if (!buildDownloadBtn) return;
+    if (bundleReady && bundleUrl && !bundleLocked) {
+      buildDownloadBtn.setAttribute("href", bundleUrl);
+      buildDownloadBtn.setAttribute("download", BUNDLE_FILE);
+    } else {
+      buildDownloadBtn.removeAttribute("href");
+    }
+    buildDownloadBtn.setAttribute("aria-disabled", bundleLocked ? "true" : "false");
+  }
+
+  function setBuildDownload(state, msg, kind) {
+    var look = BUILD_LOOKS[state] || BUILD_LOOKS.idle;
+    if (buildDlIco) buildDlIco.textContent = look.ico;
+    if (buildDlTitle) buildDlTitle.textContent = look.title;
+    if (buildDlSub) buildDlSub.textContent = look.sub;
+    if (buildDlChip) buildDlChip.textContent = look.chip || "";
+    if (buildDownloadBtn) {
+      buildDownloadBtn.setAttribute("data-state", state);
+      buildDownloadBtn.setAttribute("aria-busy", state === "busy" ? "true" : "false");
+    }
+    setBuildStatus(msg || "", kind);
+    applyBundleHref();
+  }
+
+  function syncSelfBuild() {
+    if (buildVerChip) buildVerChip.textContent = "v" + (PAGE_VERSION || "?");
+    if (buildSendWrap) buildSendWrap.classList.toggle("hidden", bundleLocked);
+    if (bundleLocked) {
+      setBuildDownload("locked", "이 화면에서는 설치 파일을 만들 수 없어요. 위 설치 한 줄을 복사해 쓰세요.", "error");
+      return;
+    }
+    if (bundleReady) setBuildDownload(bundleDone ? "done" : "ready");
+    else if (bundlePreloading) setBuildDownload("busy");
+    else setBuildDownload("idle");
+  }
+
+  // blob: 주소를 먼저 쓰고, 만들 수 없는 화면이면 data: 주소로 대신한다
+  function makeBundleHref(blob) {
+    try {
+      if (window.URL && typeof URL.createObjectURL === "function") {
+        var created = URL.createObjectURL(blob);
+        if (created) return Promise.resolve(created);
+      }
+    } catch (e) {}
+    return new Promise(function (resolve) {
+      try {
+        var fr = new FileReader();
+        fr.onload = function () { resolve(typeof fr.result === "string" ? fr.result : ""); };
+        fr.onerror = function () { resolve(""); };
+        fr.readAsDataURL(blob);
+      } catch (e) { resolve(""); }
+    });
+  }
+
+  // 시트를 열기 전에 미리 받아 둔다. 누르는 순간에는 href 가 이미 붙어 있어
+  // 사용자 제스처를 잃지 않고 그대로 저장된다.
+  function preloadBundle(manual) {
+    if (bundleLocked || bundleReady || bundlePreloading) return;
+    if (!manual) {
+      if (bundleAttempts >= 2) return;                        // 자동 시도는 두 번까지
+      if (Date.now() - bundleTriedAt < 15000) return;         // 연달아 요청하지 않는다
+    }
+    bundlePreloading = true;
+    bundleAttempts++;
+    bundleTriedAt = Date.now();
+    if (buildModalOpen()) setBuildDownload("busy");
+    fetch("api/bundle", { cache: "no-store" })
+      .then(function (res) {
+        if (res.status === 401 || res.status === 403) {
+          bundleLocked = true;
+          throw new Error("locked");
+        }
+        if (!res.ok) throw new Error("status " + res.status);
+        return res.blob();
+      })
+      .then(function (blob) {
+        if (!blob || blob.size < 1024) throw new Error("empty");
+        return makeBundleHref(blob);
+      })
+      .then(function (href) {
+        if (!href) throw new Error("no-href");
+        if (bundleUrl && bundleUrl !== href) {
+          try { URL.revokeObjectURL(bundleUrl); } catch (e) {}
+        }
+        bundleUrl = href;
+        bundleReady = true;
+        bundlePreloading = false;
+        bundleAttempts = 0;
+        if (buildModalOpen()) {
+          if (bundleDone) syncSelfBuild();
+          else setBuildDownload("ready", "설치 파일 준비가 끝났어요. 눌러서 저장해 주세요.", "ok");
+        } else {
+          syncSelfBuild();
+        }
+      })
+      .catch(function (err) {
+        bundlePreloading = false;
+        bundleReady = false;
+        bundleUrl = "";
+        if (err && err.message === "locked") {
+          if (buildModalOpen()) syncSelfBuild();
+          return;
+        }
+        if (buildModalOpen()) {
+          setBuildDownload("error", "설치 파일을 받지 못했어요. 연결을 확인하고 다시 눌러 주세요.", "error");
+        }
+      });
+  }
+
+  function buildModalOpen() {
+    return !!(selfBuildModal && selfBuildModal.classList.contains("open"));
+  }
+
+  function openSelfBuild() {
+    if (noticeModal && noticeModal.classList.contains("open")) closeNotice(false);
+    preloadBundle(true);
+    syncSelfBuild();
+    if (selfBuildModal) {
+      selfBuildModal.classList.add("open");
+      selfBuildModal.setAttribute("aria-hidden", "false");
+    }
+  }
+
+  function closeSelfBuild() {
+    if (selfBuildModal) {
+      selfBuildModal.classList.remove("open");
+      selfBuildModal.setAttribute("aria-hidden", "true");
+    }
+  }
+
+  // 실제 저장은 <a href="blob:..." download> 의 기본 동작이 한다.
+  // 여기서는 '아직 준비되지 않았을 때'만 막고 안내한다. (비동기 a.click() 은 쓰지 않는다)
+  function onBuildDownloadClick(e) {
+    if (bundleLocked) {
+      if (e && e.preventDefault) e.preventDefault();
+      setBuildStatus("이 화면에서는 설치 파일을 만들 수 없어요. 위 설치 한 줄을 복사해 쓰세요.", "error");
+      return;
+    }
+    if (bundleReady && bundleUrl) {
+      bundleDone = true;
+      setBuildDownload("done", "내려받기를 시작했어요. 저장 위치를 확인해 주세요.", "ok");
+      return;
+    }
+    if (e && e.preventDefault) e.preventDefault();
+    setBuildStatus("준비 중이에요. 1초 뒤 다시 눌러 주세요", "");
+    preloadBundle(true);
+  }
+
+  function onBuildDownloadKey(e) {
+    if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+    if (bundleReady && bundleUrl) {
+      if (e.key !== "Enter") { e.preventDefault(); buildDownloadBtn.click(); }
+      return;
+    }
+    e.preventDefault();
+    onBuildDownloadClick(null);
+  }
+
+  if (installBtn) installBtn.addEventListener("click", openSelfBuild);
+  if (selfBuildClose) selfBuildClose.addEventListener("click", closeSelfBuild);
+  if (selfBuildBack) selfBuildBack.addEventListener("click", closeSelfBuild);
+  if (buildDownloadBtn) {
+    buildDownloadBtn.addEventListener("click", onBuildDownloadClick);
+    buildDownloadBtn.addEventListener("keydown", onBuildDownloadKey);
+  }
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape" && buildModalOpen()) closeSelfBuild();
+  });
+
+  renderVerChip();
+  renderRole();
+  renderGames();
+  renderDeletions();
+  loadGames();
+
+  var toggleGuideBtn = document.getElementById("toggleGuideBtn");
+  var guideBody = document.getElementById("guideBody");
+  var guideArrow = document.getElementById("guideArrow");
+  var platformShareBox = document.getElementById("platformShareBox");
+  var copyPlatformShareBtn = document.getElementById("copyPlatformShareBtn");
+  var toggleQrBtn = document.getElementById("toggleQrBtn");
+  var quickQrBtn = document.getElementById("quickQrBtn");
+  var platformQrWrap = document.getElementById("platformQrWrap");
+  var platformQrCanvas = document.getElementById("platformQrCanvas");
+  var platformQrCaption = document.getElementById("platformQrCaption");
+  var downloadPlatformQrBtn = document.getElementById("downloadPlatformQrBtn");
+
+  function getPlatformShareUrl() {
+    var saved = "";
+    try { saved = localStorage.getItem("platform_share_url") || ""; } catch (e) {}
+    return saved || "https://pickle.com/m/_tqgQLLzWYRL7XT-qoJD0g";
+  }
+
+  function renderPlatformQr() {
+    if (!platformQrCanvas || !window.PickleQR) return;
+    var url = getPlatformShareUrl();
+    window.PickleQR.drawCanvas(platformQrCanvas, url, 320);
+    if (platformQrCaption) platformQrCaption.textContent = url;
+    if (downloadPlatformQrBtn) {
+      try {
+        downloadPlatformQrBtn.href = platformQrCanvas.toDataURL("image/png");
+      } catch (e) {}
+    }
+  }
+
+  function refreshPlatformShareUrl() {
+    if (!platformShareBox) return;
+    platformShareBox.textContent = getPlatformShareUrl();
+    if (platformQrWrap && platformQrWrap.style.display !== "none") {
+      renderPlatformQr();
+    }
+  }
+  refreshPlatformShareUrl();
+
+  function openQrPanel(scrollToIt) {
+    if (guideBody && !guideBody.classList.contains("open")) {
+      guideBody.classList.add("open");
+      if (guideArrow) guideArrow.textContent = "접기";
+    }
+    refreshPlatformShareUrl();
+    if (platformQrWrap) {
+      platformQrWrap.style.display = "flex";
+      renderPlatformQr();
+      if (toggleQrBtn) toggleQrBtn.textContent = "📱 QR 코드 닫기";
+    }
+    if (scrollToIt && platformQrWrap && platformQrWrap.scrollIntoView) {
+      platformQrWrap.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
+  if (toggleQrBtn && platformQrWrap) {
+    toggleQrBtn.addEventListener("click", function () {
+      var isHidden = platformQrWrap.style.display === "none";
+      if (isHidden) {
+        openQrPanel(false);
+      } else {
+        platformQrWrap.style.display = "none";
+        toggleQrBtn.textContent = "📱 QR 코드 보기";
+      }
+    });
+  }
+
+  if (quickQrBtn) {
+    quickQrBtn.addEventListener("click", function () {
+      openQrPanel(true);
+    });
+  }
+
+  if (copyPlatformShareBtn && platformShareBox) {
+    copyPlatformShareBtn.addEventListener("click", function () {
+      var range = document.createRange();
+      range.selectNodeContents(platformShareBox);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      copyPlatformShareBtn.textContent = ok ? "복사됨" : "주소 선택됨";
+      setTimeout(function () { copyPlatformShareBtn.textContent = "링크 주소 복사"; }, 1800);
+    });
+  }
+
+  if (toggleGuideBtn && guideBody) {
+    toggleGuideBtn.addEventListener("click", function () {
+      var isOpen = guideBody.classList.toggle("open");
+      guideArrow.textContent = isOpen ? "접기" : "펼치기";
+      if (isOpen) refreshPlatformShareUrl();
+    });
+  }
+})();
+</script>
+</body>
+</html>
