@@ -714,7 +714,9 @@ def delete_review(review_id):
 # 사본은 tools/build_gah_bundle_source.py 가 만들며, 페이지를 고치면 다시 돌린다.
 BUNDLE_NAME = "game-arcade-hub.zip"
 BUNDLE_PAGE = "index.html"
-BUNDLE_FILES = (BUNDLE_PAGE, "app.py", "qr.js", "dev_app_list.py")
+# bundle_source.py 도 상자에 넣는다. 그래야 이 .zip 으로 새로 만든 사본도 자기 설치 파일을
+# 다시 만들어 다른 사람에게 내려 줄 수 있다(사본의 실행 폴더에는 페이지가 없다).
+BUNDLE_FILES = (BUNDLE_PAGE, "app.py", "qr.js", "dev_app_list.py", "bundle_source.py")
 BUNDLE_DIRS = ()
 # 게임·리뷰가 든 DB, 캐시, 시험 코드, 숨김 파일은 절대 상자에 넣지 않는다.
 BUNDLE_SKIP_DIRS = ("__pycache__", "tests", "test")
