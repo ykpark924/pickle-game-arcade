@@ -91,7 +91,7 @@ https://github.com/ykpark924/pickle-game-arcade 공개 저장소(로그인·인�
 | `index.html` | 미니앱 화면 전체(마크업·CSS·JS 한 파일). 게임 카드·별점 리뷰·등록/수정·삭제, `📱 QR 공유`, `📊 활동 통계`, `⚙️ 연결 관리`, `📲 앱 설치` 시트, `📢 공지 · 업데이트 내역` 과 `RELEASES` 공지 목록 |
 | `app.py` | Flask 백엔드. `api/load`, `api/games`, `api/track`, `api/reviews`, `api/games/<id>/url`, `api/games/<id>/build`, `api/proxy/<id>`, `api/bundle` |
 | `qr.js` | QR 그리기 스크립트(`window.PickleQR`). 바깥 네트워크 없이 캔버스에 직접 그립니다 |
-| `dev_app_list.py` | 하단 개발자 앱 목록 — 자동 생성 파일입니다. 공용 목록을 `tools/sync_dev_app_list.py --sync` 로 내려 받아 만듭니다 |
+| `dev_app_list.py` | `📲 앱 설치` 창의 '만든 사람의 다른 앱' 목록 — 자동 생성 파일입니다. 공용 목록을 `tools/sync_dev_app_list.py --sync` 로 내려 받아 만듭니다 (하단 바는 한 줄 링크 하나) |
 | `bundle_source.py` | `index.html`·`qr.js`·`README.md` 사본(base64+zlib). **자동 생성 파일이며 손으로 고치지 않습니다.** 백엔드 폴더에는 `.py` 만 배포되므로 `api/bundle`(설치 파일 .zip)이 페이지 원본을 이 사본에서 꺼냅니다 |
 | `README.md` | 이 문서 |
 | `tools/build_gah_bundle_source.py` | `bundle_source.py` 를 다시 만드는 스크립트(작업 공간 기준) |
