@@ -15,7 +15,7 @@
 <span class="sub" id="roleSub">관리자: 박영규</span>
 </div>
 <div class="header-actions">
-<span class="users-badge" id="usersBadge" hidden>👥 사용자 1명</span>
+<span class="users-badge" id="usersBadge" hidden>1명</span>
 <button type="button" class="btn-secondary" id="refreshBtn">🔄 새로고침</button>
 <button type="button" class="btn-secondary" id="quickQrBtn">📱 QR 공유</button>
 <button type="button" class="install-btn" id="installBtn" title="📲 앱 설치 · 내 피클에 이 플랫폼 설치하기 / 설치 파일(.zip)">📲 앱 설치</button>
@@ -402,10 +402,8 @@ el.textContent = "";
 el.removeAttribute("title");
 return;
 }
-var others = parseInt(ownerStats.member_users, 10) || 0;
-el.textContent = "👥 사용자 " + total + "명";
-el.title = "이 플랫폼을 본인 포함 " + total + "명이 쓰고 있어요" +
-(others > 0 ? " (나 말고 " + others + "명)" : "");
+el.textContent = total + "명";
+el.title = "본인 포함 " + total + "명";
 el.hidden = false;
 }
 function trackPlay(gameId) {
